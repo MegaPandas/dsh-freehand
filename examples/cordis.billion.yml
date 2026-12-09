@@ -1,0 +1,21 @@
+# Optional example combining @megapandas/dsh-freehand with billion-context.
+# Note: billion-context manages disabling DSH's native compaction-basic.
+
+- id: tool-fs
+  disabled: true
+
+- id: tool-fs-search
+  disabled: true
+
+- insert:
+    - id: megapandas-dsh-freehand
+      name: '@megapandas/dsh-freehand'
+      config:
+        prompt:
+          enabled: true
+        meter:
+          enabled: true
+          showContextRatio: true
+
+    - id: billion-context
+      name: 'billion-context'
