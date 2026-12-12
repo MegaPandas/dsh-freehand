@@ -3,13 +3,11 @@ import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import {
   boundContextSummary,
   createUserMessage,
-  lastAssistantStreamChunk,
   type ContextFormed,
-  type TokenUsage,
   type UserMessage,
 } from '@deepseek-ai/dsh-llm'
-import { SessionSeq, type Session, type SessionEvent } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-token-meter'
+import { cumulativeTokens, usageProjection, type StepUsageSnapshot } from './usage.ts'
 import type { ResolvedFreehandConfig } from './config.ts'
 
 export const PLUGIN_SOURCE_KIND = '@megapandas/dsh-freehand'
@@ -20,151 +18,15 @@ declare module '@deepseek-ai/dsh-llm' {
   }
 }
 
-/** Usage and wall-time metrics captured from the latest model step. */
-export interface StepUsageSnapshot {
-  readonly turn: number
-  readonly step: number
-  readonly inputTokens: number
-  readonly cacheReadTokens?: number
-  readonly cacheWriteTokens?: number
-  readonly outputTokens: number
-  readonly totalTokens: number
-  readonly durationMs?: number
-}
-
-/** Incremental per-session fold state derived solely from committed session events. */
-export interface MeterFoldState {
-  observedSeq: number
-  currentTurn: number | null
-  turnStartTime: number | null
-  openStep: { turn: number; step: number; startTime: number } | null
-  totalTokens: number
-  lastStepUsage: { turn: number; step: number; totalTokens: number } | null
-  latestSample: StepUsageSnapshot | null
-  lastAssistantHadToolCalls: boolean
-}
-
 /** Inputs required to render one single-line `[meter]` footer. */
 export interface MeterRenderInput {
   readonly sample: StepUsageSnapshot
   readonly cumulativeTokens: number
+  readonly missingUsage?: boolean
   readonly contextTokens?: number
   readonly contextWindow?: number
   readonly turnElapsedMs?: number
   readonly showContextRatio: boolean
-}
-
-/** Create an empty initial fold state for a session. */
-export function createMeterFoldState(): MeterFoldState {
-  return {
-    observedSeq: 0,
-    currentTurn: null,
-    turnStartTime: null,
-    openStep: null,
-    totalTokens: 0,
-    lastStepUsage: null,
-    latestSample: null,
-    lastAssistantHadToolCalls: false,
-  }
-}
-
-function billedUsageTokens(usage: TokenUsage): number {
-  return usage.inputTokens
-    + (usage.cacheReadTokens ?? 0)
-    + (usage.cacheWriteTokens ?? 0)
-    + usage.outputTokens
-}
-
-function extractUsage(event: SessionEvent): TokenUsage | undefined {
-  if (event.type === 'assistant/message' && event.data.usage !== undefined) {
-    return event.data.usage
-  }
-  if (event.type !== 'assistant/message' && event.type !== 'assistant/attempt') {
-    return undefined
-  }
-  return lastAssistantStreamChunk(event.data.stream, 'usage')?.usage
-}
-
-/** Advance fold state with one committed session event in log order. */
-export function applyMeterEvent(state: MeterFoldState, event: SessionEvent): void {
-  switch (event.type) {
-    case 'turn/start':
-      state.currentTurn = event.data.turn
-      state.turnStartTime = event.time
-      state.lastAssistantHadToolCalls = false
-      break
-
-    case 'step/start':
-      state.openStep = {
-        turn: event.data.turn,
-        step: event.data.step,
-        startTime: event.time,
-      }
-      break
-
-    case 'assistant/attempt':
-    case 'assistant/message': {
-      if (event.type === 'assistant/message') {
-        state.lastAssistantHadToolCalls = event.data.message.content.some(
-          block => block.type === 'tool-call',
-        )
-      }
-      const usage = extractUsage(event)
-      if (usage === undefined) break
-      const { turn, step } = event.data
-      const stepTotal = billedUsageTokens(usage)
-      const previous = state.lastStepUsage?.turn === turn && state.lastStepUsage.step === step
-        ? state.lastStepUsage.totalTokens
-        : 0
-      state.totalTokens = Math.max(0, state.totalTokens - previous + stepTotal)
-      state.lastStepUsage = { turn, step, totalTokens: stepTotal }
-
-      const durationMs = state.openStep?.turn === turn && state.openStep.step === step
-        ? Math.max(0, event.time - state.openStep.startTime)
-        : undefined
-      state.latestSample = {
-        turn,
-        step,
-        inputTokens: usage.inputTokens,
-        ...(usage.cacheReadTokens === undefined ? {} : { cacheReadTokens: usage.cacheReadTokens }),
-        ...(usage.cacheWriteTokens === undefined ? {} : { cacheWriteTokens: usage.cacheWriteTokens }),
-        outputTokens: usage.outputTokens,
-        totalTokens: stepTotal,
-        ...(durationMs === undefined ? {} : { durationMs }),
-      }
-      break
-    }
-
-    case 'step/end':
-      if (state.openStep?.turn === event.data.turn && state.openStep.step === event.data.step) {
-        const stepDurationMs = Math.max(0, event.time - state.openStep.startTime)
-        if (state.latestSample?.turn === event.data.turn && state.latestSample.step === event.data.step) {
-          state.latestSample = { ...state.latestSample, durationMs: stepDurationMs }
-        }
-        state.openStep = null
-      }
-      break
-
-    case 'turn/end':
-      state.openStep = null
-      state.lastAssistantHadToolCalls = false
-      break
-
-    default: {
-      // `llm/retry-started` is declared by optional `@deepseek-ai/dsh-llm-retry`;
-      // resetting the replacement slot ensures retried attempts count separately.
-      const retryEvent = event as { type: string; data?: { turn?: unknown; step?: unknown } }
-      if (
-        retryEvent.type === 'llm/retry-started'
-        && state.lastStepUsage !== null
-        && retryEvent.data?.turn === state.lastStepUsage.turn
-        && retryEvent.data?.step === state.lastStepUsage.step
-      ) {
-        state.lastStepUsage = null
-      }
-      break
-    }
-  }
 }
 
 /** Format token counts compactly (e.g. `850`, `1.8k`, `42.1k`, `1.25M`). */
@@ -201,9 +63,7 @@ export function formatMeterLine(input: MeterRenderInput): string {
     }
   }
 
-  const promptTokens = input.sample.inputTokens
-    + (input.sample.cacheReadTokens ?? 0)
-    + (input.sample.cacheWriteTokens ?? 0)
+  const { promptTokens } = input.sample
   const inLabel = formatCompactTokens(promptTokens)
   const outLabel = formatCompactTokens(input.sample.outputTokens)
   if (input.sample.cacheReadTokens !== undefined && promptTokens > 0) {
@@ -213,7 +73,7 @@ export function formatMeterLine(input: MeterRenderInput): string {
     parts.push(`step ${input.sample.step}: +${inLabel} in / ${outLabel} out`)
   }
 
-  parts.push(`total: ${formatCompactTokens(input.cumulativeTokens)}`)
+  parts.push(`total: ${input.missingUsage ? '≥' : ''}${formatCompactTokens(input.cumulativeTokens)}`)
 
   if (input.sample.durationMs !== undefined) {
     const stepTime = formatElapsedMs(input.sample.durationMs)
@@ -225,21 +85,6 @@ export function formatMeterLine(input: MeterRenderInput): string {
   }
 
   return `[meter] ${parts.join(' | ')}`
-}
-
-function syncSessionFold(session: Session, states: WeakMap<Session, MeterFoldState>): MeterFoldState {
-  let state = states.get(session)
-  if (state === undefined) {
-    state = createMeterFoldState()
-    states.set(session, state)
-  }
-  while (state.observedSeq < session.seq) {
-    // oxlint-disable-next-line typescript/no-deprecated -- Incremental replay over durable session events.
-    const event = session.eventAt(SessionSeq(state.observedSeq))
-    if (event !== undefined) applyMeterEvent(state, event)
-    state.observedSeq += 1
-  }
-  return state
 }
 
 function buildMeterNotice(line: string): UserMessage {
@@ -254,23 +99,23 @@ function buildMeterNotice(line: string): UserMessage {
 }
 
 /** Register the pre-step resource meter listener on `ctx`. */
-export function registerMeter(ctx: Context, meterConfig: ResolvedFreehandConfig['meter']): void {
-  const states = new WeakMap<Session, MeterFoldState>()
+export async function registerMeter(ctx: Context, meterConfig: ResolvedFreehandConfig['meter']): Promise<void> {
+  const usage = await ctx.sessionProjections.register(usageProjection)
 
   // Prepend so our read after `await next()` observes post-compaction surface pressure.
   ctx.on('agent/pre-step', async (
-    { agent, turn, step, signal },
+    { agent, messages, step, signal },
     next,
   ): Promise<PreStepDecision> => {
     const decision = await next()
     if (decision.kind === 'reject' || signal.aborted) return decision
+    // Mirror DSH model-selection notices: never revive a filtered offer.
+    if (!decision.messages.length && (step === 1 || messages.length > 0)) return decision
 
-    const fold = syncSessionFold(agent.session, states)
-    // Preserve the loop's empty-initial-turn and empty-post-stop fast paths without waking the model.
-    if (decision.messages.length === 0 && (step === 1 || !fold.lastAssistantHadToolCalls)) {
-      return decision
-    }
-    if (fold.latestSample === null) return decision
+    const state = usage.stateOf(agent.session)
+    if (!state.sample) return decision
+    const { tokenUsage } = ctx.sessionProjections.snapshot(agent.session, ['tokenUsage']).values
+    if (!tokenUsage) return decision
 
     let contextTokens: number | undefined
     let contextWindow: number | undefined
@@ -282,16 +127,13 @@ export function registerMeter(ctx: Context, meterConfig: ResolvedFreehandConfig[
       contextTokens = ctx.tokenMeter.measure(agent.session).totalTokens + pendingTokens
       contextWindow = ctx.tokenMeter.contextPressure(agent.session).contextWindow
     }
-    const turnElapsedMs = step > 1 && fold.currentTurn === turn && fold.turnStartTime !== null
-      ? Math.max(0, Date.now() - fold.turnStartTime)
-      : undefined
-
     const line = formatMeterLine({
-      sample: fold.latestSample,
-      cumulativeTokens: fold.totalTokens,
+      sample: state.sample,
+      cumulativeTokens: cumulativeTokens(tokenUsage, state),
+      missingUsage: state.missingUsage,
       ...(contextTokens === undefined ? {} : { contextTokens }),
       ...(contextWindow === undefined ? {} : { contextWindow }),
-      ...(turnElapsedMs === undefined ? {} : { turnElapsedMs }),
+      ...(step > 1 ? { turnElapsedMs: Math.max(0, Date.now() - state.turnStart) } : {}),
       showContextRatio: meterConfig.showContextRatio,
     })
 

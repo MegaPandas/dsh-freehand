@@ -23,6 +23,7 @@ import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import ToolRuntime, { defineTool } from '@deepseek-ai/dsh-tools'
 import freehandPlugin, { PLUGIN_SOURCE_KIND } from '../lib/index.js'
+import { startAgent, user } from './harness.ts'
 
 class ScriptedLlmAdapter extends LlmAdapter {
   readonly requests: GenerateOptions[] = []
@@ -283,6 +284,35 @@ test('plugin suppresses prompt section and meter notices when disabled', async (
       await fork.dispose()
     }
   }
+})
+
+test('meter does not restart a turn concluded by a tool after steering is filtered', async t => {
+  const adapter = new ScriptedLlmAdapter()
+  const { ctx, agent } = await startAgent(t, adapter)
+  let calls = 0
+  ctx.tools.register(defineTool({
+    name: 'echo',
+    description: 'Finish the turn.',
+    parameters: { text: { type: 'string', required: true } },
+    output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+    async execute(args, exec) {
+      calls++
+      agent.steer(user('transient steering'))
+      exec.concludeTurn()
+      return args.text
+    },
+  }))
+  let filtered = false
+  ctx.on('agent/pre-step', ({ step }, next) => {
+    if (step !== 2) return next()
+    filtered = true
+    return Promise.resolve({ kind: 'enter' as const, messages: [] })
+  })
+  agent.followup(user('finish'))
+  await agent.whenIdle()
+  assert.equal(filtered, true)
+  assert.equal(calls, 1)
+  assert.equal(adapter.requests.length, 1)
 })
 
 test('meter skips emptied post-stop steering steps and counts pending decision messages in ctx', async () => {

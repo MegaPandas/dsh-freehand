@@ -20,15 +20,14 @@ export {
   registerPrompt,
 } from './prompt.ts'
 export {
-  applyMeterEvent,
-  createMeterFoldState,
   formatCompactTokens,
   formatElapsedMs,
   formatMeterLine,
   PLUGIN_SOURCE_KIND,
   registerMeter,
 } from './meter.ts'
-export type { MeterFoldState, MeterRenderInput, StepUsageSnapshot } from './meter.ts'
+export type { MeterRenderInput } from './meter.ts'
+export type { StepUsageSnapshot } from './usage.ts'
 
 export const name = '@megapandas/dsh-freehand'
 export { Config as schema }
@@ -44,9 +43,7 @@ export function apply(ctx: Context, config: FreehandConfig = {}): void {
   }
 
   if (resolved.meter.enabled) {
-    ctx.inject(['tokenMeter'], (scopedCtx) => {
-      registerMeter(scopedCtx, resolved.meter)
-    })
+    ctx.inject(['sessionProjections', 'tokenMeter'], scopedCtx => registerMeter(scopedCtx, resolved.meter))
   }
 }
 

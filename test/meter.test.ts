@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Context } from '@deepseek-ai/cordis'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
-import { SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { Session, SessionId, SessionSeq, SessionStore, type SessionEvent } from '@deepseek-ai/dsh-session'
+import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import TokenMeter from '@deepseek-ai/dsh-token-meter'
+import { cumulativeTokens, usageProjection } from '../lib/usage.js'
 import {
-  applyMeterEvent,
-  createMeterFoldState,
   formatCompactTokens,
   formatElapsedMs,
   formatMeterLine,
@@ -15,7 +17,7 @@ function makeAssistantEvent(
   time: number,
   turn: number,
   step: number,
-  usage: { inputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; outputTokens: number },
+  usage?: { inputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number; outputTokens: number; totalTokens?: number },
 ): SessionEvent<'assistant/message'> {
   return {
     type: 'assistant/message',
@@ -30,7 +32,7 @@ function makeAssistantEvent(
         source: { provider: 'mock', model: 'mock-model' },
       }),
       stream: [],
-      usage,
+      ...(usage ? { usage } : {}),
     },
   }
 }
@@ -48,8 +50,14 @@ test('formatCompactTokens and formatElapsedMs format representative ranges', () 
   assert.equal(formatElapsedMs(65_000), '1m5s')
 })
 
-test('applyMeterEvent accumulates usage across steps and counts retries separately', () => {
-  const state = createMeterFoldState()
+test('DSH replay counts retries, preserves provider totals and clears missing samples', async t => {
+  const ctx = new Context()
+  for (const plugin of [SessionStore, SessionProjectionRegistry, TokenMeter]) {
+    const fork = await ctx.plugin(plugin)
+    t.after(() => fork.dispose())
+  }
+  const reader = await ctx.sessionProjections.register(usageProjection)
+  t.after(() => reader.dispose())
   const events: SessionEvent[] = [
     { type: 'turn/start', seq: SessionSeq(0), time: 1_000, data: { turn: 1 } },
     { type: 'step/start', seq: SessionSeq(1), time: 1_000, data: { turn: 1, step: 1 } },
@@ -78,84 +86,41 @@ test('applyMeterEvent accumulates usage across steps and counts retries separate
     { type: 'step/end', seq: SessionSeq(8), time: 4_100, data: { turn: 1, step: 2 } },
   ]
 
-  for (const event of events) applyMeterEvent(state, event)
-
-  assert.equal(state.currentTurn, 1)
-  assert.equal(state.turnStartTime, 1_000)
-  assert.equal(state.lastAssistantHadToolCalls, false)
+  const session = Session.create(SessionId('replay'), events)
+  function total() {
+    const { tokenUsage } = ctx.sessionProjections.snapshot(session, ['tokenUsage']).values
+    assert.ok(tokenUsage)
+    return cumulativeTokens(tokenUsage, reader.stateOf(session))
+  }
   // Step 1: 1200 + Step 2 attempt 1: 1450 + Step 2 retry: 2220 = 4870
-  assert.equal(state.totalTokens, 4_870)
-  assert.deepEqual(state.latestSample, {
-    turn: 1,
-    step: 2,
-    inputTokens: 200,
-    cacheReadTokens: 1_600,
-    outputTokens: 420,
-    totalTokens: 2_220,
-    durationMs: 1_500,
+  assert.equal(total(), 4_870)
+  assert.deepEqual(reader.stateOf(session).sample, {
+    step: 2, promptTokens: 1_800, cacheReadTokens: 1_600, outputTokens: 420, durationMs: 1_500,
   })
-})
 
-test('applyMeterEvent tracks lastAssistantHadToolCalls across tool-call, text, and turn/end events', () => {
-  const state = createMeterFoldState()
-  applyMeterEvent(state, { type: 'turn/start', seq: SessionSeq(0), time: 1_000, data: { turn: 1 } })
-  applyMeterEvent(state, {
-    type: 'assistant/message',
-    seq: SessionSeq(1),
-    time: 1_100,
-    surfaceOp: 'append',
-    data: {
-      turn: 1,
-      step: 1,
-      message: createAssistantMessage({
-        content: [{ type: 'tool-call', id: 'call-1' as never, name: 'bash', arguments: '{}' }],
-        source: { provider: 'mock', model: 'mock-model' },
-      }),
-      stream: [],
-      usage: { inputTokens: 100, outputTokens: 20 },
-    },
-  })
-  assert.equal(state.lastAssistantHadToolCalls, true)
+  session.append('step/start', { turn: 1, step: 3 })
+  session.append('assistant/message', makeAssistantEvent(9, 5_000, 1, 3, {
+    inputTokens: 100, outputTokens: 20, totalTokens: 1_020,
+  }).data, { surfaceOp: 'append' })
+  session.append('step/end', { turn: 1, step: 3 })
+  assert.equal(total(), 5_890)
+  assert.equal(reader.stateOf(session).sample?.promptTokens, 1_000)
 
-  applyMeterEvent(state, makeAssistantEvent(2, 1_200, 1, 2, { inputTokens: 150, outputTokens: 10 }))
-  assert.equal(state.lastAssistantHadToolCalls, false)
-
-  applyMeterEvent(state, {
-    type: 'assistant/message',
-    seq: SessionSeq(3),
-    time: 1_300,
-    surfaceOp: 'append',
-    data: {
-      turn: 1,
-      step: 3,
-      message: createAssistantMessage({
-        content: [{ type: 'tool-call', id: 'call-2' as never, name: 'bash', arguments: '{}' }],
-        source: { provider: 'mock', model: 'mock-model' },
-      }),
-      stream: [],
-      usage: { inputTokens: 180, outputTokens: 20 },
-    },
-  })
-  assert.equal(state.lastAssistantHadToolCalls, true)
-
-  applyMeterEvent(state, {
-    type: 'turn/end',
-    seq: SessionSeq(4),
-    time: 1_400,
-    data: { turn: 1, reason: { kind: 'completed' } },
-  })
-  assert.equal(state.lastAssistantHadToolCalls, false)
+  session.append('step/start', { turn: 1, step: 4 })
+  session.append('assistant/message', makeAssistantEvent(12, 6_000, 1, 4).data, { surfaceOp: 'append' })
+  session.append('step/end', { turn: 1, step: 4 })
+  assert.equal(reader.stateOf(session).sample, null)
+  assert.equal(reader.stateOf(session).missingUsage, true)
+  assert.equal(total(), 5_890)
 })
 
 test('formatMeterLine renders context ratio, cache percentage, and omits absent fields gracefully', () => {
   const full = formatMeterLine({
     sample: {
-      turn: 1,
       step: 2,
-      inputTokens: 162,
+      promptTokens: 1_800,
       cacheReadTokens: 1_638,
       outputTokens: 420,
-      totalTokens: 2_220,
       durationMs: 1_400,
     },
     cumulativeTokens: 18_400,
@@ -171,11 +136,9 @@ test('formatMeterLine renders context ratio, cache percentage, and omits absent 
 
   const minimal = formatMeterLine({
     sample: {
-      turn: 1,
       step: 1,
-      inputTokens: 500,
+      promptTokens: 500,
       outputTokens: 100,
-      totalTokens: 600,
     },
     cumulativeTokens: 600,
     showContextRatio: false,
