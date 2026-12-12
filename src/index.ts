@@ -23,11 +23,10 @@ export {
   formatCompactTokens,
   formatElapsedMs,
   formatMeterLine,
-  PLUGIN_SOURCE_KIND,
   registerMeter,
 } from './meter.ts'
 export type { MeterRenderInput } from './meter.ts'
-export type { StepUsageSnapshot } from './usage.ts'
+export { PLUGIN_SOURCE_KIND, type StepUsageSnapshot } from './projection.ts'
 
 export const name = '@megapandas/dsh-freehand'
 export { Config as schema }

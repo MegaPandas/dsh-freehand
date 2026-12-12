@@ -1,16 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-compaction/types'
 import {
   boundContextSummary,
+  createDeveloperMessage,
   createUserMessage,
   type ContextFormed,
   type UserMessage,
 } from '@deepseek-ai/dsh-llm'
-import type {} from '@deepseek-ai/dsh-token-meter'
-import { cumulativeTokens, usageProjection, type StepUsageSnapshot } from './usage.ts'
+import type { Session } from '@deepseek-ai/dsh-session'
+import { cumulativeTokens, meterProjection, PLUGIN_SOURCE_KIND, type MeterState, type StepUsageSnapshot } from './projection.ts'
 import type { ResolvedFreehandConfig } from './config.ts'
-
-export const PLUGIN_SOURCE_KIND = '@megapandas/dsh-freehand'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -98,34 +98,61 @@ function buildMeterNotice(line: string): UserMessage {
   })
 }
 
+// DSH omits empty developer nodes from model input. Commit the price and
+// replacement together so replay and context pressure see the same removal.
+function retireNotice(session: Session, notice: NonNullable<MeterState['notice']>, turn: number, step: number) {
+  const { seq, tokens } = notice
+  session.append([
+    ['compaction/prune', {
+      shadowedRange: { start: seq, end: seq }, shadowedSeqs: [seq], shadowedTokenCount: tokens,
+    }],
+    ['developer/message', {
+      turn, step, message: createDeveloperMessage({ source: { kind: PLUGIN_SOURCE_KIND }, content: [] }),
+    }, {
+      surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq],
+    }],
+  ])
+}
+
 /** Register the pre-step resource meter listener on `ctx`. */
 export async function registerMeter(ctx: Context, meterConfig: ResolvedFreehandConfig['meter']): Promise<void> {
-  const usage = await ctx.sessionProjections.register(usageProjection)
+  const meter = await ctx.sessionProjections.register(meterProjection)
 
   // Prepend so our read after `await next()` observes post-compaction surface pressure.
   ctx.on('agent/pre-step', async (
-    { agent, messages, step, signal },
+    { agent: { session }, messages, turn, step, signal, modelSelection },
     next,
   ): Promise<PreStepDecision> => {
+    const offered = messages.length > 0
     const decision = await next()
     if (decision.kind === 'reject' || signal.aborted) return decision
     // Mirror DSH model-selection notices: never revive a filtered offer.
-    if (!decision.messages.length && (step === 1 || messages.length > 0)) return decision
+    if (!decision.messages.length && (step === 1 || offered)) return decision
 
-    const state = usage.stateOf(agent.session)
+    const state = meter.stateOf(session)
+    if (state.notice) retireNotice(session, state.notice, turn, step)
     if (!state.sample) return decision
-    const { tokenUsage } = ctx.sessionProjections.snapshot(agent.session, ['tokenUsage']).values
-    if (!tokenUsage) return decision
+    const { tokenUsage, contextPressure } = ctx.sessionProjections.snapshot(
+      session, meterConfig.showContextRatio ? ['tokenUsage', 'contextPressure'] : ['tokenUsage'],
+    ).values
+    if (!tokenUsage) throw new Error('DSH tokenMeter did not register its tokenUsage projection')
 
     let contextTokens: number | undefined
     let contextWindow: number | undefined
-    if (meterConfig.showContextRatio) {
+    if (contextPressure?.projectedTokens !== undefined && contextPressure.pressureTokens !== undefined) {
       const pendingTokens = decision.messages.reduce(
         (sum, message) => sum + ctx.tokenMeter.estimateMessage(message),
         0,
       )
-      contextTokens = ctx.tokenMeter.measure(agent.session).totalTokens + pendingTokens
-      contextWindow = ctx.tokenMeter.contextPressure(agent.session).contextWindow
+      // Reuse DSH's surface delta but anchor it to the full provider prompt.
+      const delta = contextPressure.projectedTokens - contextPressure.pressureTokens
+      contextTokens = state.sample.promptTokens + delta + pendingTokens
+      // The loop prepares the selected route after pre-step. A previous
+      // capacity is usable only while that provider and model are unchanged.
+      const route = session.requestContext()
+      if (route?.provider === modelSelection.provider && route.model === modelSelection.model) {
+        contextWindow = route.contextWindow
+      }
     }
     const line = formatMeterLine({
       sample: state.sample,

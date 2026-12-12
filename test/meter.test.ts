@@ -5,7 +5,7 @@ import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId, SessionSeq, SessionStore, type SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
-import { cumulativeTokens, usageProjection } from '../lib/usage.js'
+import { cumulativeTokens, meterProjection } from '../lib/projection.js'
 import {
   formatCompactTokens,
   formatElapsedMs,
@@ -56,7 +56,7 @@ test('DSH replay counts retries, preserves provider totals and clears missing sa
     const fork = await ctx.plugin(plugin)
     t.after(() => fork.dispose())
   }
-  const reader = await ctx.sessionProjections.register(usageProjection)
+  const reader = await ctx.sessionProjections.register(meterProjection)
   t.after(() => reader.dispose())
   const events: SessionEvent[] = [
     { type: 'turn/start', seq: SessionSeq(0), time: 1_000, data: { turn: 1 } },

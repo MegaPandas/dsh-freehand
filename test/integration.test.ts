@@ -16,7 +16,7 @@ import LlmRuntime, {
   type StreamChunk,
   type ToolCallId,
 } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionStore, type SessionSeq } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
@@ -170,8 +170,8 @@ test('DSH integration: injects FreeHand prompt and per-step meter notice without
       const turn2Meters = req3.messages.filter(
         msg => msg.role === 'user' && msg.source.kind === PLUGIN_SOURCE_KIND,
       )
-      assert.equal(turn2Meters.length, 2)
-      const latestMeterBlock = turn2Meters[1]!.content[0]
+      assert.equal(turn2Meters.length, 1)
+      const latestMeterBlock = turn2Meters[0]!.content[0]
       assert.equal(latestMeterBlock?.type, 'text')
       assert.match(latestMeterBlock.text, /^\[meter\] ctx: .*\/128k \(\d+%\) \| step 2: \+1\.2k in \(83% cached\) \/ 40 out \| total: 2\.3k \| /)
     } finally {
@@ -182,6 +182,99 @@ test('DSH integration: injects FreeHand prompt and per-step meter notice without
       await fork.dispose()
     }
   }
+})
+
+class TextAdapter extends LlmAdapter {
+  readonly requests: GenerateOptions[] = []
+  omitUsage = false
+  usage = { inputTokens: 4_000, outputTokens: 100, totalTokens: 4_100 }
+
+  override async resolveModel(provider: string, model: string): Promise<LlmResolvedModelInfo> {
+    return { provider, id: model, name: model, context: { contextWindow: model === 'small' ? 8_000 : 128_000 } }
+  }
+
+  override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+    this.requests.push(options)
+    yield { type: 'block-end', index: 0, block: { type: 'text', text: 'ok' } }
+    if (!this.omitUsage) yield { type: 'usage', usage: this.usage }
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  }
+}
+
+function meterLines(request: GenerateOptions) {
+  return request.messages
+    .filter(message => message.source.kind === PLUGIN_SOURCE_KIND)
+    .map(message => {
+      const block = message.content[0]
+      assert.equal(block?.type, 'text')
+      return block.text
+    })
+}
+
+test('30 turns retain the transcript with only the current notice in each model request', async t => {
+  const adapter = new TextAdapter()
+  const { agent } = await startAgent(t, adapter)
+  const inputs = []
+  for (let turn = 1; turn <= 30; turn++) {
+    const message = user(`Turn ${turn}`)
+    inputs.push(message.id)
+    agent.followup(message)
+    await agent.whenIdle()
+    assert.equal(adapter.requests.length, turn)
+    const request = adapter.requests.at(-1)!
+    assert.equal(meterLines(request).length, turn === 1 ? 0 : 1)
+    assert.deepEqual(request.messages.filter(m => m.source.kind === 'user').map(m => m.id), inputs)
+    assert.equal(request.messages.filter(m => m.role === 'assistant').length, turn - 1)
+  }
+  assert.match(meterLines(adapter.requests.at(-1)!)[0]!, /total: 118\.9k/)
+})
+
+test('route switches omit stale capacity and missing usage retires the old notice', async t => {
+  const adapter = new TextAdapter()
+  // The provider reports an aggregate prompt of 4k with only 100 uncached tokens itemized.
+  adapter.usage = { inputTokens: 100, outputTokens: 100, totalTokens: 4_100 }
+  const { agent } = await startAgent(t, adapter)
+  for (let turn = 1; turn <= 5; turn++) {
+    if (turn === 2) agent.model.select({ provider: 'mock', model: 'small' })
+    adapter.omitUsage = turn === 3
+    agent.followup(user('hi'))
+    await agent.whenIdle()
+  }
+  assert.equal(adapter.requests.length, 5)
+  const lines = adapter.requests.map(meterLines)
+  assert.match(lines[1]![0]!, /^\[meter\] ctx: 4k \|/)
+  assert.match(lines[2]![0]!, /^\[meter\] ctx: 4k\/8k \(50%\)/)
+  assert.deepEqual(lines[3], [])
+  assert.match(lines[4]![0]!, /total: ≥12\.3k/)
+})
+
+test('a downstream replacement of the previous notice survives the next meter update', async t => {
+  const adapter = new TextAdapter()
+  const { ctx, agent } = await startAgent(t, adapter, { meter: { showContextRatio: false } })
+  const summary = user('retained summary')
+  let notice: SessionSeq | undefined
+  ctx.on('session/event', (_, event) => {
+    if (event.type === 'user/message' && event.data.source.kind === PLUGIN_SOURCE_KIND) notice = event.seq
+  })
+  ctx.on('agent/pre-step', async ({ turn }, next) => {
+    if (turn === 3) {
+      assert.ok(notice !== undefined)
+      agent.session.append('user/message', summary, {
+        surfaceOp: { op: 'replace', startSeq: notice, endSeq: notice },
+        sourceEventSeqs: [notice],
+      })
+    }
+    return next()
+  })
+  for (let turn = 1; turn <= 3; turn++) {
+    agent.followup(user('hi'))
+    await agent.whenIdle()
+  }
+  assert.equal(adapter.requests.length, 3)
+  assert.ok(adapter.requests[2]!.messages.some(m => m.id === summary.id))
+  const lines = meterLines(adapter.requests[2]!)
+  assert.equal(lines.length, 1)
+  assert.match(lines[0]!, /^\[meter\] step 1: .*total: 8\.2k/)
 })
 
 test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch loading', () => {
