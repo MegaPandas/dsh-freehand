@@ -30,15 +30,16 @@ dsh plugin --profile web add /path/to/dsh-freehand
 ## 如何读懂 Meter
 
 ```text
-[meter] ctx: 42.1k/128k (33%) | step 2: +1.8k in (91% cached) / 420 out | total: 18.4k | 1.4s (turn 8.5s)
+[meter] ctx 42.1k/128k 33% step 2 1.4s in 1.8k cache 91% out 420 total 18.4k turn 8.5s
 ```
 
 - `ctx` 是下一次请求的估算值，包括待提交消息。切换提供商或模型后，在 DSH 记录新窗口前只显示已用量。
-- `step` 指上一步。输入包含缓存读写，优先按提供商给出的总量扣除输出计算。缺少缓存读取明细时省略命中率。末尾列出上一步耗时，同一轮内继续执行时还显示本轮已用时间。
+- `step` 后是上一步的序号和耗时。同一轮内继续执行时，`turn` 显示本轮已用时间。
+- `in` 包含缓存读写，优先按提供商给出的总量扣除输出 `out` 计算。`cache` 是缓存读取量占输入的比例，缺少明细时省略。
 - `total` 是会话累计用量，包含已报告用量的重试。若某次调用缺失用量，后续累计值以 `≥` 标记。首次请求和上一步缺失用量时不追加通知。
 - 反馈依赖 DSH 的 `sessionProjections` 和 `tokenMeter` 服务。缺少服务时不提供反馈，执行引导可独立使用。
 
-FreeHand 每步最多在末尾追加一条通知，保留已发送的消息前缀，便于模型服务复用缓存。历史通知会占用上下文，随其他消息一起由 DSH 和压缩插件管理。实际缓存命中取决于模型服务和最终请求内容。
+FreeHand 每步最多在末尾追加一条通知，只有末尾的新通知代表当前反馈。已发送的消息前缀保持不变，便于模型服务复用缓存。历史通知会占用上下文，随其他消息一起由 DSH 和压缩插件管理。实际缓存命中取决于模型服务和最终请求内容。
 
 ## 配置项
 
@@ -47,7 +48,7 @@ FreeHand 每步最多在末尾追加一条通知，保留已发送的消息前�
 | `prompt.enabled` | `boolean` | `true` | 是否向 `ctx.systemPrompt` 注册 FreeHand 引导段落 |
 | `prompt.extra` | `string` | — | 可选附加环境说明，拼接在引导段落末尾 |
 | `meter.enabled` | `boolean` | `true` | 是否在 `agent/pre-step` 注入单行 `[meter]` 状态 |
-| `meter.showContextRatio` | `boolean` | `true` | 是否在 `[meter]` 中展示 `ctx: <used>/<window> (<pct>%)` |
+| `meter.showContextRatio` | `boolean` | `true` | 是否展示上下文估算用量、可用窗口和占用比例 |
 
 包入口提供 Cordis 插件、`name`、`apply`、`Config`（别名 `schema`）和配置类型。计量、投影和提示词构建函数仅供插件内部使用。
 

@@ -32,6 +32,6 @@ export function registerMeterGuidance(ctx: Context, showContextRatio: boolean): 
   ctx.systemPrompt.section({
     name: '@megapandas/dsh-freehand:meter',
     order: GUIDANCE_ORDER + 1,
-    text: `When available, use [meter] to pace work. It reports ${context}previous step usage, cache hits, cumulative tokens and elapsed time.`,
+    text: `Use only a trailing [meter] to pace work by ${context}last-step usage and session totals.`,
   })
 }

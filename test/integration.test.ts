@@ -101,14 +101,14 @@ test('DSH integration: injects FreeHand guidance and per-step usage without modi
   assert.equal(adapter.requests.length, 2)
   const [first, second] = adapter.requests
   assert.match(systemText(first!), /Choose how to inspect/)
-  assert.match(systemText(first!), /\[meter\].*estimated context occupancy/)
+  assert.match(systemText(first!), /trailing \[meter\].*estimated context occupancy/)
   assert.doesNotMatch(systemText(first!), /bash|pwsh|timeoutMs/)
   assert.deepEqual(meterLines(first!), [])
   const tool = second!.messages.find(message => message.role === 'tool')
   assert.deepEqual(tool?.content, [{ type: 'text', text: 'hello' }])
   const step2 = meterLines(second!)
   assert.equal(step2.length, 1)
-  assert.match(step2[0]!, /^\[meter\] ctx: .*\/128k \(\d+%\) \| step 1: \+1k in \(0% cached\) \/ 80 out \| total: 1\.1k \| /)
+  assert.match(step2[0]!, /^\[meter\] ctx \S+\/128k \d+% step 1 \S+s in 1k cache 0% out 80 total 1\.1k turn \S+s$/)
 
   agent.followup(user('Follow up'))
   await agent.whenIdle()
@@ -117,7 +117,7 @@ test('DSH integration: injects FreeHand guidance and per-step usage without modi
   assert.deepEqual(third.messages.slice(0, second!.messages.length), second!.messages)
   const turn2 = meterLines(third)
   assert.equal(turn2.length, 2)
-  assert.match(turn2[1]!, /^\[meter\] ctx: .*\/128k \(\d+%\) \| step 2: \+1\.2k in \(83% cached\) \/ 40 out \| total: 2\.3k \| /)
+  assert.match(turn2[1]!, /^\[meter\] ctx \S+\/128k \d+% step 2 \S+s in 1\.2k cache 83% out 40 total 2\.3k$/)
 })
 
 class TextAdapter extends LlmAdapter {
@@ -174,7 +174,7 @@ test('30 turns preserve every previous request prefix and append one notice per 
     assert.equal(request.messages.filter(m => m.role === 'assistant').length, turn - 1)
   }
   assert.deepEqual(replacements, [])
-  assert.match(meterLines(adapter.requests.at(-1)!).at(-1)!, /total: 118\.9k/)
+  assert.match(meterLines(adapter.requests.at(-1)!).at(-1)!, /total 118\.9k$/)
 })
 
 test('route switches omit stale capacity and missing usage adds no new notice', async t => {
@@ -190,11 +190,11 @@ test('route switches omit stale capacity and missing usage adds no new notice', 
   }
   assert.equal(adapter.requests.length, 5)
   const lines = adapter.requests.map(meterLines)
-  assert.match(lines[1]![0]!, /^\[meter\] ctx: 4k \|/)
+  assert.match(lines[1]![0]!, /^\[meter\] ctx 4k step /)
   assert.deepEqual(lines.map(items => items.length), [0, 1, 2, 2, 3])
-  assert.match(lines[2]![1]!, /^\[meter\] ctx: 4k\/8k \(50%\)/)
+  assert.match(lines[2]![1]!, /^\[meter\] ctx 4k\/8k 50% step /)
   assert.deepEqual(lines[3], lines[2])
-  assert.match(lines[4]![2]!, /total: ≥12\.3k/)
+  assert.match(lines[4]![2]!, /total ≥12\.3k$/)
 })
 
 test('pending input adds to the projected prompt even when billed output exceeds visible text', async t => {
@@ -211,8 +211,8 @@ test('pending input adds to the projected prompt even when billed output exceeds
   assert.ok(reply)
   const next = 4_000 + ctx.tokenMeter.estimateMessage(reply) + ctx.tokenMeter.estimateMessage(pending)
   const line = meterLines(request)[0]!
-  assert.equal(line.split('/')[0], `[meter] ctx: ${(next / 1000).toFixed(1)}k`)
-  assert.match(line, /100 out \| total: 4\.1k/)
+  assert.equal(line.split('/')[0], `[meter] ctx ${(next / 1000).toFixed(1)}k`)
+  assert.match(line, /out 100 total 4\.1k$/)
 })
 
 test('a downstream replacement of the previous notice survives the next meter update', async t => {
@@ -241,7 +241,7 @@ test('a downstream replacement of the previous notice survives the next meter up
   assert.ok(adapter.requests[2]!.messages.some(m => m.id === summary.id))
   const lines = meterLines(adapter.requests[2]!)
   assert.equal(lines.length, 1)
-  assert.match(lines[0]!, /^\[meter\] step 1: .*total: 8\.2k/)
+  assert.match(lines[0]!, /^\[meter\] step 1 .*total 8\.2k$/)
 })
 
 test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch loading', () => {
@@ -352,7 +352,7 @@ test('meter guidance follows service availability independently of execution gui
   assert.match(during!, /\[meter\]/)
   assert.doesNotMatch(during!, /context occupancy/)
   assert.deepEqual(meterLines(adapter.requests[0]!), [])
-  assert.match(meterLines(adapter.requests[1]!)[0]!, /^\[meter\] step 1:/)
+  assert.match(meterLines(adapter.requests[1]!)[0]!, /^\[meter\] step 1 /)
   assert.deepEqual(meterLines(adapter.requests[2]!), meterLines(adapter.requests[1]!))
 })
 
@@ -423,7 +423,7 @@ test('meter skips emptied post-stop steering steps and counts pending decision m
   assert.equal(adapter.requests.length, 2)
   const lines = meterLines(adapter.requests[1]!)
   assert.equal(lines.length, 1)
-  const match = /^\[meter\] ctx: (\d+(?:\.\d+)?)(k|M)?\//.exec(lines[0]!)
+  const match = /^\[meter\] ctx (\d+(?:\.\d+)?)(k|M)?\//.exec(lines[0]!)
   assert.ok(match)
   const scale = match[2] === 'M' ? 1_000_000 : match[2] === 'k' ? 1_000 : 1
   const reportedCtxTokens = Number(match[1]) * scale

@@ -127,11 +127,10 @@ test('formatMeterLine renders context ratio, cache percentage, and omits absent 
     contextTokens: 42_100,
     contextWindow: 128_000,
     turnElapsedMs: 8_500,
-    showContextRatio: true,
   })
   assert.equal(
     full,
-    '[meter] ctx: 42.1k/128k (33%) | step 2: +1.8k in (91% cached) / 420 out | total: 18.4k | 1.4s (turn 8.5s)',
+    '[meter] ctx 42.1k/128k 33% step 2 1.4s in 1.8k cache 91% out 420 total 18.4k turn 8.5s',
   )
 
   const minimal = formatMeterLine({
@@ -141,7 +140,6 @@ test('formatMeterLine renders context ratio, cache percentage, and omits absent 
       outputTokens: 100,
     },
     cumulativeTokens: 600,
-    showContextRatio: false,
   })
-  assert.equal(minimal, '[meter] step 1: +500 in / 100 out | total: 600')
+  assert.equal(minimal, '[meter] step 1 in 500 out 100 total 600')
 })

@@ -12,7 +12,7 @@ export interface PromptConfig {
 export interface MeterConfig {
   /** Whether to inject a `[meter]` summary notice before each model step (default `true`). */
   enabled?: boolean
-  /** Whether to include `ctx: <used>/<window> (<pct>%)` in the meter line (default `true`). */
+  /** Whether to include estimated context usage and the available window (default `true`). */
   showContextRatio?: boolean
 }
 

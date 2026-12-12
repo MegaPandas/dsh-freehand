@@ -12,14 +12,13 @@ import type { ResolvedFreehandConfig } from './config.ts'
 export const PLUGIN_SOURCE_KIND = '@megapandas/dsh-freehand'
 
 /** Inputs required to render one single-line `[meter]` footer. */
-export interface MeterRenderInput {
+interface MeterRenderInput {
   readonly sample: StepUsageSnapshot
   readonly cumulativeTokens: number
   readonly missingUsage?: boolean
   readonly contextTokens?: number
   readonly contextWindow?: number
   readonly turnElapsedMs?: number
-  readonly showContextRatio: boolean
 }
 
 /** Format token counts compactly (e.g. `850`, `1.8k`, `42.1k`, `1.25M`). */
@@ -44,40 +43,29 @@ export function formatElapsedMs(ms: number): string {
 
 /** Render a concise single-line `[meter]` status notice for the model. */
 export function formatMeterLine(input: MeterRenderInput): string {
-  const parts: string[] = []
+  const { sample } = input
+  const parts = ['[meter]']
 
-  if (input.showContextRatio && input.contextTokens !== undefined) {
-    const used = formatCompactTokens(input.contextTokens)
+  if (input.contextTokens !== undefined) {
+    let context = formatCompactTokens(input.contextTokens)
     if (input.contextWindow !== undefined && input.contextWindow > 0) {
       const pct = Math.round((input.contextTokens / input.contextWindow) * 100)
-      parts.push(`ctx: ${used}/${formatCompactTokens(input.contextWindow)} (${pct}%)`)
-    } else {
-      parts.push(`ctx: ${used}`)
+      context += `/${formatCompactTokens(input.contextWindow)} ${pct}%`
     }
+    parts.push('ctx', context)
   }
 
-  const { promptTokens } = input.sample
-  const inLabel = formatCompactTokens(promptTokens)
-  const outLabel = formatCompactTokens(input.sample.outputTokens)
-  if (input.sample.cacheReadTokens !== undefined && promptTokens > 0) {
-    const cachePct = Math.round((input.sample.cacheReadTokens / promptTokens) * 100)
-    parts.push(`step ${input.sample.step}: +${inLabel} in (${cachePct}% cached) / ${outLabel} out`)
-  } else {
-    parts.push(`step ${input.sample.step}: +${inLabel} in / ${outLabel} out`)
+  parts.push('step', String(sample.step))
+  if (sample.durationMs !== undefined) parts.push(formatElapsedMs(sample.durationMs))
+  parts.push('in', formatCompactTokens(sample.promptTokens))
+  if (sample.cacheReadTokens !== undefined && sample.promptTokens > 0) {
+    parts.push('cache', `${Math.round(sample.cacheReadTokens / sample.promptTokens * 100)}%`)
   }
+  parts.push('out', formatCompactTokens(sample.outputTokens))
+  parts.push('total', `${input.missingUsage ? '≥' : ''}${formatCompactTokens(input.cumulativeTokens)}`)
+  if (input.turnElapsedMs !== undefined) parts.push('turn', formatElapsedMs(input.turnElapsedMs))
 
-  parts.push(`total: ${input.missingUsage ? '≥' : ''}${formatCompactTokens(input.cumulativeTokens)}`)
-
-  if (input.sample.durationMs !== undefined) {
-    const stepTime = formatElapsedMs(input.sample.durationMs)
-    if (input.turnElapsedMs !== undefined) {
-      parts.push(`${stepTime} (turn ${formatElapsedMs(input.turnElapsedMs)})`)
-    } else {
-      parts.push(stepTime)
-    }
-  }
-
-  return `[meter] ${parts.join(' | ')}`
+  return parts.join(' ')
 }
 
 function buildMeterNotice(line: string): UserMessage {
@@ -139,7 +127,6 @@ export function registerMeter(
       ...(contextTokens === undefined ? {} : { contextTokens }),
       ...(contextWindow === undefined ? {} : { contextWindow }),
       ...(step > 1 ? { turnElapsedMs: Math.max(0, Date.now() - state.turnStart) } : {}),
-      showContextRatio: meterConfig.showContextRatio,
     })
 
     return {
