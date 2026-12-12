@@ -8,9 +8,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import { Config, resolveConfig, type FreehandConfig } from './config.ts'
-import { registerMeter } from './meter.ts'
+import { PLUGIN_SOURCE_KIND, registerMeter } from './meter.ts'
+import { meterProjection } from './projection.ts'
 import { registerPrompt, registerMeterGuidance } from './prompt.ts'
-import { PLUGIN_SOURCE_KIND } from './projection.ts'
 
 export { Config, Config as schema }
 export type { FreehandConfig, MeterConfig, PromptConfig } from './config.ts'
@@ -32,7 +32,9 @@ export function apply(ctx: Context, config: FreehandConfig = {}): void {
 
   if (resolved.meter.enabled) {
     ctx.inject(['sessionProjections'], async scope => {
-      await registerMeter(scope, resolved.meter)
+      // Keep the step sample ready for the first request after tokenMeter mounts.
+      const meter = await scope.sessionProjections.register(meterProjection)
+      scope.inject(['tokenMeter'], meterScope => registerMeter(meterScope, resolved.meter, meter))
       if (resolved.prompt.enabled) {
         scope.inject(['systemPrompt', 'tokenMeter'], promptScope => {
           registerMeterGuidance(promptScope, resolved.meter.showContextRatio)

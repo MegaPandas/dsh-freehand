@@ -1,15 +1,15 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-compaction/types'
 import {
   boundContextSummary,
-  createDeveloperMessage,
   createUserMessage,
   type UserMessage,
 } from '@deepseek-ai/dsh-llm'
-import type { Session } from '@deepseek-ai/dsh-session'
-import { cumulativeTokens, meterProjection, PLUGIN_SOURCE_KIND, type MeterState, type StepUsageSnapshot } from './projection.ts'
+import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+import { cumulativeTokens, type MeterState, type StepUsageSnapshot } from './projection.ts'
 import type { ResolvedFreehandConfig } from './config.ts'
+
+export const PLUGIN_SOURCE_KIND = '@megapandas/dsh-freehand'
 
 /** Inputs required to render one single-line `[meter]` footer. */
 export interface MeterRenderInput {
@@ -91,29 +91,15 @@ function buildMeterNotice(line: string): UserMessage {
   })
 }
 
-// DSH omits empty developer nodes from model input. Commit the price and
-// replacement together so replay and context pressure see the same removal.
-function retireNotice(session: Session, notice: NonNullable<MeterState['notice']>, turn: number, step: number) {
-  const { seq, tokens } = notice
-  session.append([
-    ['compaction/prune', {
-      shadowedRange: { start: seq, end: seq }, shadowedSeqs: [seq], shadowedTokenCount: tokens,
-    }],
-    ['developer/message', {
-      turn, step, message: createDeveloperMessage({ source: { kind: PLUGIN_SOURCE_KIND }, content: [] }),
-    }, {
-      surfaceOp: { op: 'replace', startSeq: seq, endSeq: seq }, sourceEventSeqs: [seq],
-    }],
-  ])
-}
-
 /** Register the pre-step resource meter listener on `ctx`. */
-export async function registerMeter(ctx: Context, meterConfig: ResolvedFreehandConfig['meter']): Promise<void> {
-  const meter = await ctx.sessionProjections.register(meterProjection)
-
+export function registerMeter(
+  ctx: Context,
+  meterConfig: ResolvedFreehandConfig['meter'],
+  meter: ProjectionHandle<MeterState>,
+): void {
   // Prepend so our read after `await next()` observes post-compaction surface pressure.
   ctx.on('agent/pre-step', async (
-    { agent: { session }, messages, turn, step, signal, modelSelection },
+    { agent: { session }, messages, step, signal, modelSelection },
     next,
   ): Promise<PreStepDecision> => {
     const offered = messages.length > 0
@@ -123,10 +109,7 @@ export async function registerMeter(ctx: Context, meterConfig: ResolvedFreehandC
     if (!decision.messages.length && (step === 1 || offered)) return decision
 
     const state = meter.stateOf(session)
-    // A notice can outlive the tokenMeter service that produced it.
-    if (state.notice) retireNotice(session, state.notice, turn, step)
-    const tokenMeter = ctx.get('tokenMeter')
-    if (!state.sample || !tokenMeter) return decision
+    if (!state.sample) return decision
     const { tokenUsage, contextPressure } = ctx.sessionProjections.snapshot(
       session, meterConfig.showContextRatio ? ['tokenUsage', 'contextPressure'] : ['tokenUsage'],
     ).values
@@ -136,7 +119,7 @@ export async function registerMeter(ctx: Context, meterConfig: ResolvedFreehandC
     let contextWindow: number | undefined
     if (contextPressure?.projectedTokens !== undefined && contextPressure.pressureTokens !== undefined) {
       const pendingTokens = decision.messages.reduce(
-        (sum, message) => sum + tokenMeter.estimateMessage(message),
+        (sum, message) => sum + ctx.tokenMeter.estimateMessage(message),
         0,
       )
       // Reuse DSH's surface delta but anchor it to the full provider prompt.

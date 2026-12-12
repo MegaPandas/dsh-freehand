@@ -113,9 +113,11 @@ test('DSH integration: injects FreeHand guidance and per-step usage without modi
   agent.followup(user('Follow up'))
   await agent.whenIdle()
   assert.equal(adapter.requests.length, 3)
-  const turn2 = meterLines(adapter.requests[2]!)
-  assert.equal(turn2.length, 1)
-  assert.match(turn2[0]!, /^\[meter\] ctx: .*\/128k \(\d+%\) \| step 2: \+1\.2k in \(83% cached\) \/ 40 out \| total: 2\.3k \| /)
+  const third = adapter.requests[2]!
+  assert.deepEqual(third.messages.slice(0, second!.messages.length), second!.messages)
+  const turn2 = meterLines(third)
+  assert.equal(turn2.length, 2)
+  assert.match(turn2[1]!, /^\[meter\] ctx: .*\/128k \(\d+%\) \| step 2: \+1\.2k in \(83% cached\) \/ 40 out \| total: 2\.3k \| /)
 })
 
 class TextAdapter extends LlmAdapter {
@@ -147,9 +149,13 @@ function meterLines(request: GenerateOptions) {
     })
 }
 
-test('30 turns retain the transcript with only the current notice in each model request', async t => {
+test('30 turns preserve every previous request prefix and append one notice per sample', async t => {
   const adapter = new TextAdapter()
-  const { agent } = await startAgent(t, adapter)
+  const { ctx, agent } = await startAgent(t, adapter)
+  const replacements: string[] = []
+  ctx.on('session/event', (_, event) => {
+    if (event.surfaceOp && event.surfaceOp !== 'append') replacements.push(event.type)
+  })
   const inputs = []
   for (let turn = 1; turn <= 30; turn++) {
     const message = user(`Turn ${turn}`)
@@ -158,14 +164,20 @@ test('30 turns retain the transcript with only the current notice in each model 
     await agent.whenIdle()
     assert.equal(adapter.requests.length, turn)
     const request = adapter.requests.at(-1)!
-    assert.equal(meterLines(request).length, turn === 1 ? 0 : 1)
+    const previous = adapter.requests.at(-2)
+    if (previous) {
+      assert.deepEqual(request.messages.slice(0, previous.messages.length), previous.messages)
+      assert.equal(request.messages.at(-1)?.source?.kind, PLUGIN_SOURCE_KIND)
+    }
+    assert.equal(meterLines(request).length, turn - 1)
     assert.deepEqual(request.messages.filter(m => m.source?.kind === 'user').map(m => m.id), inputs)
     assert.equal(request.messages.filter(m => m.role === 'assistant').length, turn - 1)
   }
-  assert.match(meterLines(adapter.requests.at(-1)!)[0]!, /total: 118\.9k/)
+  assert.deepEqual(replacements, [])
+  assert.match(meterLines(adapter.requests.at(-1)!).at(-1)!, /total: 118\.9k/)
 })
 
-test('route switches omit stale capacity and missing usage retires the old notice', async t => {
+test('route switches omit stale capacity and missing usage adds no new notice', async t => {
   const adapter = new TextAdapter()
   // The provider reports an aggregate prompt of 4k with only 100 uncached tokens itemized.
   adapter.usage = { inputTokens: 100, outputTokens: 100, totalTokens: 4_100 }
@@ -179,9 +191,10 @@ test('route switches omit stale capacity and missing usage retires the old notic
   assert.equal(adapter.requests.length, 5)
   const lines = adapter.requests.map(meterLines)
   assert.match(lines[1]![0]!, /^\[meter\] ctx: 4k \|/)
-  assert.match(lines[2]![0]!, /^\[meter\] ctx: 4k\/8k \(50%\)/)
-  assert.deepEqual(lines[3], [])
-  assert.match(lines[4]![0]!, /total: ≥12\.3k/)
+  assert.deepEqual(lines.map(items => items.length), [0, 1, 2, 2, 3])
+  assert.match(lines[2]![1]!, /^\[meter\] ctx: 4k\/8k \(50%\)/)
+  assert.deepEqual(lines[3], lines[2])
+  assert.match(lines[4]![2]!, /total: ≥12\.3k/)
 })
 
 test('pending input adds to the projected prompt even when billed output exceeds visible text', async t => {
@@ -340,7 +353,7 @@ test('meter guidance follows service availability independently of execution gui
   assert.doesNotMatch(during!, /context occupancy/)
   assert.deepEqual(meterLines(adapter.requests[0]!), [])
   assert.match(meterLines(adapter.requests[1]!)[0]!, /^\[meter\] step 1:/)
-  assert.deepEqual(meterLines(adapter.requests[2]!), [])
+  assert.deepEqual(meterLines(adapter.requests[2]!), meterLines(adapter.requests[1]!))
 })
 
 test('meter still supplies usage with prompt disabled', async t => {

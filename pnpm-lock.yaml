@@ -33,9 +33,6 @@ importers:
       '@deepseek-ai/dsh-brand':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)
-      '@deepseek-ai/dsh-compaction':
-        specifier: 0.2.2-rc.5
-        version: 0.2.2-rc.5(e48bc45c8b4e83c29b7e4a37046483b7)
       '@deepseek-ai/dsh-llm':
         specifier: 0.2.2-rc.5
         version: 0.2.2-rc.5(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.5(@deepseek-ai/cordis@4.1.0))
