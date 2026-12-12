@@ -6,43 +6,39 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import { Config, resolveConfig, type FreehandConfig } from './config.ts'
 import { registerMeter } from './meter.ts'
-import { registerPrompt } from './prompt.ts'
+import { registerPrompt, registerMeterGuidance } from './prompt.ts'
+import { PLUGIN_SOURCE_KIND } from './projection.ts'
 
-export { Config, resolveConfig } from './config.ts'
-export type { FreehandConfig, MeterConfig, PromptConfig, ResolvedFreehandConfig } from './config.ts'
-export {
-  buildPromptText,
-  DEFAULT_FREEHAND_PROMPT,
-  PROMPT_SECTION_NAME,
-  PROMPT_SECTION_ORDER,
-  registerPrompt,
-} from './prompt.ts'
-export {
-  formatCompactTokens,
-  formatElapsedMs,
-  formatMeterLine,
-  registerMeter,
-} from './meter.ts'
-export type { MeterRenderInput } from './meter.ts'
-export { PLUGIN_SOURCE_KIND, type StepUsageSnapshot } from './projection.ts'
+export { Config, Config as schema }
+export type { FreehandConfig, MeterConfig, PromptConfig } from './config.ts'
+export const name = PLUGIN_SOURCE_KIND
 
-export const name = '@megapandas/dsh-freehand'
-export { Config as schema }
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    '@megapandas/dsh-freehand': { kind: typeof name } & ContextFormed
+  }
+}
 
 /** Install enabled FreeHand prompt and resource-meter capabilities on `ctx`. */
 export function apply(ctx: Context, config: FreehandConfig = {}): void {
   const resolved = resolveConfig(config)
 
   if (resolved.prompt.enabled) {
-    ctx.inject(['systemPrompt'], (scopedCtx) => {
-      registerPrompt(scopedCtx, resolved.prompt, resolved.meter)
-    })
+    ctx.inject(['systemPrompt'], scope => registerPrompt(scope, resolved.prompt))
   }
 
   if (resolved.meter.enabled) {
-    ctx.inject(['sessionProjections', 'tokenMeter'], scopedCtx => registerMeter(scopedCtx, resolved.meter))
+    ctx.inject(['sessionProjections'], async scope => {
+      await registerMeter(scope, resolved.meter)
+      if (resolved.prompt.enabled) {
+        scope.inject(['systemPrompt', 'tokenMeter'], promptScope => {
+          registerMeterGuidance(promptScope, resolved.meter.showContextRatio)
+        })
+      }
+    })
   }
 }
 

@@ -10,13 +10,13 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import freehandPlugin, { type FreehandConfig } from '../lib/index.js'
+import freehandPlugin, { type FreehandConfig } from '@megapandas/dsh-freehand'
 
 export function user(text: string) {
   return createUserMessage({ content: [{ type: 'text', text }], source: { kind: 'user' } })
 }
 
-export async function startAgent(t: TestContext, adapter: LlmAdapter, config: FreehandConfig = {}) {
+export async function startAgent(t: TestContext, adapter: LlmAdapter, config: FreehandConfig = {}, withMeter = true) {
   const ctx = new Context()
   const forks: Array<{ dispose(): Promise<void> }> = []
   t.after(async () => {
@@ -24,7 +24,7 @@ export async function startAgent(t: TestContext, adapter: LlmAdapter, config: Fr
   })
   for (const plugin of [
     Timer, SessionStore, SessionProjectionRegistry, LlmRuntime, AgentRegistry, SystemPrompt,
-    ToolRuntime, NativeToolExecutor, TokenMeter, AgentLoop,
+    ToolRuntime, NativeToolExecutor, ...(withMeter ? [TokenMeter] : []), AgentLoop,
   ]) forks.push(await ctx.plugin(plugin))
   forks.push(await ctx.plugin(freehandPlugin, config))
   ctx.llm.registerAdapter(['mock'], adapter)

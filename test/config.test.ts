@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { Config, resolveConfig, buildPromptText, DEFAULT_FREEHAND_PROMPT } from '../lib/index.js'
+import { Config } from '@megapandas/dsh-freehand'
+import { resolveConfig } from '../src/config.ts'
 
 test('resolveConfig applies defaults for omitted or partial input', () => {
   const defaults = resolveConfig()
@@ -22,23 +23,7 @@ test('resolveConfig applies defaults for omitted or partial input', () => {
   })
 })
 
-test('buildPromptText appends trimmed extra guidance and reflects meter config', () => {
-  const withExtra = buildPromptText(
-    resolveConfig({ prompt: { extra: '  Use pnpm test to verify changes.  ' } }).prompt,
-  )
-  assert.equal(withExtra, `${DEFAULT_FREEHAND_PROMPT}\nUse pnpm test to verify changes.`)
-  assert.doesNotMatch(withExtra, /billion-context|compaction-basic|transcript\.json/i)
-
-  const withoutMeter = buildPromptText(
-    resolveConfig().prompt,
-    resolveConfig({ meter: { enabled: false } }).meter,
-  )
-  assert.doesNotMatch(withoutMeter, /\[meter\]/)
-
-  const withoutContextRatio = buildPromptText(
-    resolveConfig().prompt,
-    resolveConfig({ meter: { showContextRatio: false } }).meter,
-  )
-  assert.match(withoutContextRatio, /\[meter\]/)
-  assert.doesNotMatch(withoutContextRatio, /context occupancy/)
+test('extra guidance is trimmed before registration', () => {
+  const { prompt } = resolveConfig({ prompt: { extra: '  Use pnpm test to verify changes.  ' } })
+  assert.equal(prompt.extra, 'Use pnpm test to verify changes.')
 })

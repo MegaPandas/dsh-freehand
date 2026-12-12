@@ -1,5 +1,5 @@
 # @megapandas/dsh-freehand bundle patch
-# Registers a standalone FreeHand agent preset (minimalist bash-first execution
+# Registers a standalone FreeHand agent preset (minimalist shell-first execution
 # + per-step resource meter + isolated built-in compaction fallback) without
 # altering other presets such as standard, ptc, minimal, or cordis.
 
@@ -9,7 +9,7 @@
       config:
         id: freehand
         name: FreeHand
-        description: Minimalist bash-first execution mode with per-step resource meter.
+        description: Minimalist shell-first execution mode with per-step resource meter.
         order: 5
         plugins:
           - id: persona

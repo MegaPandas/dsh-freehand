@@ -13,7 +13,6 @@
     },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
-    "./src/*": "./src/*",
     "./package.json": "./package.json"
   },
   "files": [

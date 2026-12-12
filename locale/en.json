@@ -1,4 +1,4 @@
 {
   "title": "DSH FreeHand",
-  "description": "FreeHand-style bash-first guidance prompt and per-step resource meter (compaction-neutral)."
+  "description": "FreeHand-style shell guidance and per-step resource feedback."
 }

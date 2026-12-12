@@ -5,12 +5,12 @@ import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
 import { Session, SessionId, SessionSeq, SessionStore, type SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
-import { cumulativeTokens, meterProjection } from '../lib/projection.js'
+import { cumulativeTokens, meterProjection } from '../src/projection.ts'
 import {
   formatCompactTokens,
   formatElapsedMs,
   formatMeterLine,
-} from '../lib/index.js'
+} from '../src/meter.ts'
 
 function makeAssistantEvent(
   seq: number,
