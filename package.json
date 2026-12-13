@@ -3,6 +3,20 @@
   "version": "0.1.0",
   "description": "FreeHand-style minimalist execution prompt and per-step resource meter for DeepSeek Harness",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MegaPandas/dsh-freehand.git"
+  },
+  "homepage": "https://github.com/MegaPandas/dsh-freehand#readme",
+  "bugs": {
+    "url": "https://github.com/MegaPandas/dsh-freehand/issues"
+  },
+  "keywords": ["deepseek", "dsh", "cordis", "freehand", "token-meter"],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public",
+    "tag": "latest"
+  },
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/types/index.d.ts",
@@ -28,6 +42,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf lib",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm run build && node --test test/*.test.ts"
   },

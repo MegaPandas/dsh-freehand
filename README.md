@@ -9,7 +9,9 @@ FreeHand 提供极简执行引导和每步资源反馈。DSH 负责工具选择�
 
 ## 安装与使用
 
-当前版本要求 DSH `>=0.3.0-rc.1 <0.4.0`。安装前可用 `dsh --version` 检查版本。
+FreeHand 适配 DSH `0.3.0-rc.1`，声明的兼容范围为 `>=0.3.0-rc.1 <0.4.0`。DSH `0.2.x` 用户需要先升级。DSH `0.3.0-rc.1` 要求 Node.js `^24.22.3 || >=26.13.1`。
+
+用 `node --version` 和 `dsh --version` 检查环境。如需通过 npm 安装指定版本的 DSH，运行 `npm install -g @deepseek-ai/dsh@0.3.0-rc.1`。
 
 ### 作为 DSH Bundle 安装（推荐 `web` profile）
 
@@ -17,10 +19,10 @@ FreeHand 提供极简执行引导和每步资源反馈。DSH 负责工具选择�
 dsh plugin --profile web add @megapandas/dsh-freehand
 ```
 
-或从本地目录安装：
+也可以在本地源码目录运行 `pnpm install` 和 `npm pack`，再安装生成的压缩包。
 
 ```bash
-dsh plugin --profile web add /path/to/dsh-freehand
+dsh plugin --profile web add ./megapandas-dsh-freehand-0.1.0.tgz
 ```
 
 [cordis.patch.yml](cordis.patch.yml) 注册独立的 `freehand` 预设，保留其他预设。该模式使用 DSH 原生 Shell 工具（Windows 下为 `pwsh`，其他平台为 `bash`），文件工具只启用 `readImage`。预设在隔离组内加载 `compaction-basic` 和 `command-compact`。FreeHand 不选择压缩策略。
@@ -62,3 +64,9 @@ pnpm test
 ```
 
 `pnpm test` 会先编译源码，再运行 Node.js 测试。
+
+`npm pack` 会通过 `prepack` 自动编译。FreeHand 在 npm 上只使用 `latest` 标签。需要固定版本时，在包名后添加版本号，例如 `@megapandas/dsh-freehand@0.1.0`。
+
+## 许可证
+
+[MIT](LICENSE)
