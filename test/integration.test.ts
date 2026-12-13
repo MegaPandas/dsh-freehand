@@ -253,7 +253,7 @@ test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch load
   assert.equal(pkg.name, '@megapandas/dsh-freehand')
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.ok(pkg.engines?.dsh)
-  assert.equal(evaluatePluginCompatibility(pkg, {}, '0.2.2-rc.5'), undefined)
+  assert.equal(evaluatePluginCompatibility(pkg, {}, '0.3.0-rc.1'), undefined)
 
   const patches = loadOverlayPatches('dsh', resolve('cordis.patch.yml'))
   assert.ok(patches.length > 0)
@@ -305,28 +305,31 @@ test('guidance follows step-admitted shell tools and preserves literal extra ins
       parameters: { timeoutMs: { type: 'number' } },
       output: { schema: { type: 'string' }, render: () => [] },
       async execute() { return '' },
-    }), { when: ({ modelSelection }) => (modelSelection.model === 'small') === (name === 'pwsh') })
+    }))
   }
 
   agent.followup(user('hi'))
   await agent.whenIdle()
-  agent.model.select({ provider: 'mock', model: 'small' })
+  agent.ctx.tools.restrict({ deny: ['bash'] })
   agent.followup(user('again'))
   await agent.whenIdle()
 
   assert.equal(adapter.requests.length, 2)
-  const [bash, pwsh] = adapter.requests.map(systemText)
-  assert.match(bash!, /Work primarily through `bash`/)
-  assert.doesNotMatch(bash!, /pwsh/)
-  assert.match(pwsh!, /Work primarily through `pwsh`/)
-  assert.doesNotMatch(pwsh!, /bash/)
-  for (const request of adapter.requests) {
-    const text = systemText(request)
+  const first = adapter.requests[0]!
+  const second = adapter.requests[1]!
+  assert.deepEqual(second.messages.slice(0, first.messages.length), first.messages)
+  const bash = systemText(first)
+  const pwsh = systemText({ ...second, messages: second.messages.slice(first.messages.length) })
+  assert.match(bash, /Work primarily through `bash`/)
+  assert.doesNotMatch(bash, /pwsh/)
+  assert.match(pwsh, /Work primarily through `pwsh`/)
+  assert.doesNotMatch(pwsh, /bash/)
+  for (const text of [bash, pwsh]) {
     assert.match(text, /timeoutMs/)
     assert.match(text, /\nRun \{\{checks\}\}\./)
     assert.doesNotMatch(text, /\[meter\]|billion-context|compaction-basic|transcript\.json/i)
-    assert.deepEqual(meterLines(request), [])
   }
+  assert.deepEqual(adapter.requests.map(meterLines), [[], []])
 })
 
 test('meter guidance follows service availability independently of execution guidance', async t => {
@@ -345,10 +348,10 @@ test('meter guidance follows service availability independently of execution gui
   await agent.whenIdle()
   assert.equal(adapter.requests.length, 3)
   const [before, during, after] = adapter.requests.map(systemText)
-  for (const text of [before, after]) {
-    assert.match(text!, /Choose how to inspect/)
-    assert.doesNotMatch(text!, /\[meter\]/)
-  }
+  assert.match(before!, /Choose how to inspect/)
+  assert.doesNotMatch(before!, /\[meter\]/)
+  assert.match(after!, /Choose how to inspect/)
+  assert.match(after!, /The earlier instructions from @megapandas\/dsh-freehand:meter no longer apply\./)
   assert.match(during!, /\[meter\]/)
   assert.doesNotMatch(during!, /context occupancy/)
   assert.deepEqual(meterLines(adapter.requests[0]!), [])

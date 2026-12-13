@@ -9,6 +9,8 @@ FreeHand 提供极简执行引导和每步资源反馈。DSH 负责工具选择�
 
 ## 安装与使用
 
+当前版本要求 DSH `>=0.3.0-rc.1 <0.4.0`。安装前可用 `dsh --version` 检查版本。
+
 ### 作为 DSH Bundle 安装（推荐 `web` profile）
 
 ```bash

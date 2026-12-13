@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId, SessionSeq, SessionStore, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { SessionId, SessionSeq, type SessionEvent } from '@deepseek-ai/dsh-session'
+import SessionData from '@deepseek-ai/dsh-session-data-persisted'
+import { Session, SessionStore } from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import { cumulativeTokens, meterProjection } from '../src/projection.ts'
@@ -52,7 +54,7 @@ test('formatCompactTokens and formatElapsedMs format representative ranges', () 
 
 test('DSH replay counts retries, preserves provider totals and clears missing samples', async t => {
   const ctx = new Context()
-  for (const plugin of [SessionStore, SessionProjectionRegistry, TokenMeter]) {
+  for (const plugin of [SessionStore, SessionData, SessionProjectionRegistry, TokenMeter]) {
     const fork = await ctx.plugin(plugin)
     t.after(() => fork.dispose())
   }
@@ -86,7 +88,9 @@ test('DSH replay counts retries, preserves provider totals and clears missing sa
     { type: 'step/end', seq: SessionSeq(8), time: 4_100, data: { turn: 1, step: 2 } },
   ]
 
-  const session = Session.create(SessionId('replay'), events)
+  const data = await ctx.sessionData.create(SessionId('replay'), {}, { seed: events })
+  const session = Session.fromData(data, { mode: 'restore' })
+  t.after(() => data.close())
   function total() {
     const { tokenUsage } = ctx.sessionProjections.snapshot(session, ['tokenUsage']).values
     assert.ok(tokenUsage)

@@ -10,9 +10,9 @@ export function registerPrompt(ctx: Context, prompt: ResolvedFreehandConfig['pro
     name: '@megapandas/dsh-freehand:guidance',
     order: GUIDANCE_ORDER,
     interpolate: false,
-    text({ scope, toolSet }) {
-      const tools = toolSet?.view(scope)
-      const shell = tools?.get('bash') ?? tools?.get('pwsh')
+    text({ toolStep }) {
+      const tools = toolStep?.declarations
+      const shell = tools?.find(tool => tool.name === 'bash') ?? tools?.find(tool => tool.name === 'pwsh')
       const lines = ['Choose how to inspect, plan, edit, and verify. Keep output focused.']
       if (shell) {
         lines.push(`Work primarily through \`${shell.name}\`. Filter long output and inspect any reported spill file.`)

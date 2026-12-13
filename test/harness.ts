@@ -4,11 +4,13 @@ import Timer from '@deepseek-ai/cordis-plugin-timer'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import LlmRuntime, { createUserMessage, type LlmAdapter } from '@deepseek-ai/dsh-llm'
-import { SessionId, SessionStore } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionData from '@deepseek-ai/dsh-session-data-persisted'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import freehandPlugin, { type FreehandConfig } from '@megapandas/dsh-freehand'
 
@@ -23,8 +25,8 @@ export async function startAgent(t: TestContext, adapter: LlmAdapter, config: Fr
     for (const fork of forks.reverse()) await fork.dispose()
   })
   for (const plugin of [
-    Timer, SessionStore, SessionProjectionRegistry, LlmRuntime, AgentRegistry, SystemPrompt,
-    ToolRuntime, NativeToolExecutor, ...(withMeter ? [TokenMeter] : []), AgentLoop,
+    Timer, SessionStore, SessionData, SessionProjectionRegistry, LlmRuntime, AgentRegistry, SystemPrompt,
+    ToolRuntime, NativeToolRegistry, ...(withMeter ? [TokenMeter] : []), AgentLoop,
   ]) forks.push(await ctx.plugin(plugin))
   forks.push(await ctx.plugin(freehandPlugin, config))
   ctx.llm.registerAdapter(['mock'], adapter)
