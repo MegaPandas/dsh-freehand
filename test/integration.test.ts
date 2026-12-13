@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import test from 'node:test'
-import { evaluatePluginCompatibility, loadOverlayPatches } from '@deepseek-ai/dsh-app-boot'
+import { evaluatePluginCompatibility, loadOverlayPatches, readPluginMeta } from '@deepseek-ai/dsh-app-boot'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import {
   LlmAdapter,
@@ -244,6 +244,17 @@ test('a downstream replacement of the previous notice survives the next meter up
   assert.match(lines[0]!, /^\[meter\] step 1 .*total 8\.2k$/)
 })
 
+test('DSH resolves the plugin icon and both display languages', () => {
+  const meta = readPluginMeta(PLUGIN_SOURCE_KIND, import.meta.url)
+  assert.ok(meta)
+  assert.equal(meta.error, undefined)
+  assert.deepEqual(meta.title, { en: 'DSH FreeHand', zh: 'DSH FreeHand' })
+  assert.ok(typeof meta.description === 'object')
+  assert.match(meta.description.en, /token usage/i)
+  assert.match(meta.description.zh!, /用量/)
+  assert.match(meta.icon!, /^data:image\/svg\+xml;base64,/)
+})
+
 test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch loading', () => {
   const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
     name: string
@@ -330,6 +341,23 @@ test('guidance follows step-admitted shell tools and preserves literal extra ins
     assert.doesNotMatch(text, /\[meter\]|billion-context|compaction-basic|transcript\.json/i)
   }
   assert.deepEqual(adapter.requests.map(meterLines), [[], []])
+})
+
+test('guidance omits timeoutMs when the shell only accepts a command', async t => {
+  const adapter = new TextAdapter()
+  const { ctx, agent } = await startAgent(t, adapter)
+  ctx.tools.register(defineTool({
+    name: 'bash',
+    description: 'Run a command.',
+    parameters: { command: { type: 'string', required: true } },
+    output: { schema: { type: 'string' }, render: () => [] },
+    async execute() { return '' },
+  }))
+  agent.followup(user('hi'))
+  await agent.whenIdle()
+  const text = systemText(adapter.requests[0]!)
+  assert.match(text, /Work primarily through `bash`/)
+  assert.doesNotMatch(text, /timeoutMs/)
 })
 
 test('meter guidance follows service availability independently of execution guidance', async t => {

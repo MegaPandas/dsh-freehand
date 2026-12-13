@@ -1,4 +1,6 @@
 {
-  "title": "DSH FreeHand",
-  "description": "FreeHand 风格的极简 Shell 执行引导与每步资源用量反馈。"
+  "meta": {
+    "title": "DSH FreeHand",
+    "description": "引导智能体使用 Shell 执行任务，并在每步结束后反馈 Token 用量和耗时。"
+  }
 }

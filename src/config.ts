@@ -36,12 +36,24 @@ export interface ResolvedFreehandConfig {
 
 export const Config: z<FreehandConfig> = z.object({
   prompt: z.object({
-    enabled: z.boolean().default(true),
-    extra: z.string(),
+    enabled: z.boolean().default(true).i18n({
+      en: 'Include guidance based on the shell tools available at each step.',
+      zh: '根据每步可用的 Shell 工具提供执行引导。',
+    }),
+    extra: z.string().i18n({
+      en: 'Append these instructions to the guidance sent to the model. Omit secrets.',
+      zh: '将附加说明随执行引导发送给模型。请勿填写密钥等敏感信息。',
+    }),
   }).default({ enabled: true }),
   meter: z.object({
-    enabled: z.boolean().default(true),
-    showContextRatio: z.boolean().default(true),
+    enabled: z.boolean().default(true).i18n({
+      en: 'Include the previous step’s token usage and timing in the next model request.',
+      zh: '在下次模型请求中附上上一步的 Token 用量和耗时。',
+    }),
+    showContextRatio: z.boolean().default(true).i18n({
+      en: 'Include estimated context usage and, when known, the window size and percentage used.',
+      zh: '显示上下文用量估算值，已知窗口大小时同时显示容量和占用比例。',
+    }),
   }).default({ enabled: true, showContextRatio: true }),
 })
 

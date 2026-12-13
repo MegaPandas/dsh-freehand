@@ -1,4 +1,6 @@
 {
-  "title": "DSH FreeHand",
-  "description": "FreeHand-style shell guidance and per-step resource feedback."
+  "meta": {
+    "title": "DSH FreeHand",
+    "description": "Guide the agent through shell tasks and report token usage and elapsed time after each step."
+  }
 }

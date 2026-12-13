@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>DSH FreeHand</title>
+  <rect width="64" height="64" rx="15" fill="#10263b"/>
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 19l13 13-13 13" stroke="#f4faff"/>
+    <path d="M35 45v-5m9 5V30m9 15V20" stroke="#54e4c3"/>
+  </g>
+</svg>

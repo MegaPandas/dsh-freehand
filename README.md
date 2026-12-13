@@ -27,6 +27,28 @@ dsh plugin --profile web add ./megapandas-dsh-freehand-0.1.0.tgz
 
 [cordis.patch.yml](cordis.patch.yml) 注册独立的 `freehand` 预设，保留其他预设。该模式使用 DSH 原生 Shell 工具（Windows 下为 `pwsh`，其他平台为 `bash`），文件工具只启用 `readImage`。预设在隔离组内加载 `compaction-basic` 和 `command-compact`。FreeHand 不选择压缩策略。
 
+### 启用与验证
+
+安装后启动或重启 `dsh web`，新建会话并选择 **FreeHand** 预设。可让模型执行一个无敏感信息的任务，例如「用 Shell 计算 17 × 23，再告诉我结果」。
+
+如果模型调用了工具，且提供商返回了用量，下一次发给模型的请求末尾应有一条 `[meter]`。可在请求记录中检查这条消息。它供模型参考，聊天回复中不一定可见。排查时只需查看这条消息，避免分享完整请求记录。
+
+如果找不到预设，运行 `dsh web --dump-config`，在本地搜索 `preset-freehand`。若只安装了包，检查 Web profile 的 `package.json` 中 `dsh.profile.bundles` 是否包含 `@megapandas/dsh-freehand`。
+
+### 更新与卸载
+
+从 npm 更新到最新版后重启 DSH Web。
+
+```bash
+dsh plugin --profile web add @megapandas/dsh-freehand@latest
+```
+
+卸载时运行以下命令。若曾手动挂载插件，一并移除相应的自定义配置。
+
+```bash
+dsh plugin --profile web remove @megapandas/dsh-freehand
+```
+
 ### 手动配置（`headless` 或自定义 `cordis.patch.yml`）
 
 [手动挂载示例](examples/cordis.patch.yml) 保留默认压缩服务。[billion-context 示例](examples/cordis.billion.yml) 展示如何挂载外部上下文管理插件。两个示例都会禁用整个 `tool-fs` 和 `tool-fs-search`。
