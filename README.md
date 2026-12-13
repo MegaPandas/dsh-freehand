@@ -4,7 +4,7 @@
 
 FreeHand 提供极简执行引导和每步资源反馈。DSH 负责工具选择、模型调用、用量统计和会话回放。
 
-- **执行引导**随 DSH 当前步骤允许使用的工具变化。优先使用 `bash`，只有 `pwsh` 时使用 PowerShell。两者均不可用时省略 Shell 指引。只有工具声明了 `timeoutMs` 参数时才提示设置超时。
+- **运行说明**只描述当前步骤可用的 Shell、输出截断和超时参数。优先介绍 `bash`，只有 `pwsh` 时介绍 PowerShell。两者均不可用时省略 Shell 说明。只有工具声明了 `timeoutMs` 时才说明其单位。模型自行决定执行方法和步骤。
 - **资源反馈**在 `agent/pre-step` 读取 DSH 的会话投影，为下一次请求附加单行 `[meter]`。提示词与反馈可独立开关。
 
 ## 安装与使用
@@ -26,6 +26,8 @@ dsh plugin --profile web add ./megapandas-dsh-freehand-0.1.0.tgz
 ```
 
 [cordis.patch.yml](cordis.patch.yml) 注册独立的 `freehand` 预设，保留其他预设。该模式使用 DSH 原生 Shell 工具（Windows 下为 `pwsh`，其他平台为 `bash`），文件工具只启用 `readImage`。预设在隔离组内加载 `compaction-basic` 和 `command-compact`。FreeHand 不选择压缩策略。
+
+FreeHand 预设将运行说明和 Meter 说明合为唯一的系统提示词，省略 DSH 身份、Web 交付规范及其他插件的系统段落。`AGENTS.md` 和必需的工作目录信息仍作为独立消息提供。工具声明和权限检查由 DSH 管理。切换预设时建议新建会话，已有会话中的历史消息会保留。
 
 ### 启用与验证
 
@@ -51,6 +53,8 @@ dsh plugin --profile web remove @megapandas/dsh-freehand
 
 ### 手动配置（`headless` 或自定义 `cordis.patch.yml`）
 
+手动挂载默认保留宿主的其他系统段落和运行环境信息。
+
 [手动挂载示例](examples/cordis.patch.yml) 保留默认压缩服务。[billion-context 示例](examples/cordis.billion.yml) 展示如何挂载外部上下文管理插件。两个示例都会禁用整个 `tool-fs` 和 `tool-fs-search`。
 
 ## 如何读懂 Meter
@@ -72,6 +76,7 @@ FreeHand 每步最多在末尾追加一条通知，只有末尾的新通知代�
 | 字段 | 类型 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `prompt.enabled` | `boolean` | `true` | 是否向 `ctx.systemPrompt` 注册 FreeHand 引导段落 |
+| `prompt.complete` | `boolean` | `false` | 启用引导时独占系统提示词并省略可选运行环境信息。FreeHand 预设设置为 `true` |
 | `prompt.extra` | `string` | — | 可选附加环境说明，拼接在引导段落末尾 |
 | `meter.enabled` | `boolean` | `true` | 是否在 `agent/pre-step` 注入单行 `[meter]` 状态 |
 | `meter.showContextRatio` | `boolean` | `true` | 是否展示上下文估算用量、可用窗口和占用比例 |

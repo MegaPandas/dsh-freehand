@@ -6,7 +6,7 @@ import { resolveConfig } from '../src/config.ts'
 test('resolveConfig applies defaults for omitted or partial input', () => {
   const defaults = resolveConfig()
   assert.deepEqual(defaults, {
-    prompt: { enabled: true },
+    prompt: { enabled: true, complete: false },
     meter: { enabled: true, showContextRatio: true },
   })
 
@@ -18,7 +18,7 @@ test('resolveConfig applies defaults for omitted or partial input', () => {
     meter: { showContextRatio: false },
   })
   assert.deepEqual(partial, {
-    prompt: { enabled: false },
+    prompt: { enabled: false, complete: false },
     meter: { enabled: true, showContextRatio: false },
   })
 })

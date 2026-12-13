@@ -94,13 +94,15 @@ function echoTool() {
 test('DSH integration: injects FreeHand guidance and per-step usage without modifying tool results', async t => {
   const adapter = new ScriptedLlmAdapter()
   const { ctx, agent } = await startAgent(t, adapter)
+  ctx.systemPrompt.section({ name: 'host', order: 1, text: 'Host guidance' })
   ctx.tools.register(echoTool())
 
   agent.followup(user('Run echo'))
   await agent.whenIdle()
   assert.equal(adapter.requests.length, 2)
   const [first, second] = adapter.requests
-  assert.match(systemText(first!), /Choose how to inspect/)
+  assert.match(systemText(first!), /Host guidance/)
+  assert.match(systemText(first!), /You decide how to accomplish/)
   assert.match(systemText(first!), /trailing \[meter\].*estimated context occupancy/)
   assert.doesNotMatch(systemText(first!), /bash|pwsh|timeoutMs/)
   assert.deepEqual(meterLines(first!), [])
@@ -282,10 +284,42 @@ test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch load
   assert.match(patch, /write:\s*false/)
   assert.match(patch, /edit:\s*false/)
   assert.doesNotMatch(patch, /tool-fs-search/)
-  assert.doesNotMatch(patch, /complete:\s*true/)
+  assert.doesNotMatch(patch, /@deepseek-ai\/dsh-persona/)
+  assert.match(patch, /@deepseek-ai\/dsh-agent-instructions/)
 
   assert.ok(loadOverlayPatches('dsh', resolve('examples/cordis.patch.yml')).length > 0)
   assert.ok(loadOverlayPatches('dsh', resolve('examples/cordis.billion.yml')).length > 0)
+})
+
+test('the FreeHand preset sends one runtime section, required context and working tools', async t => {
+  const [patch] = loadOverlayPatches('dsh', resolve('cordis.patch.yml'))
+  const plugins: { name: string, config?: { prompt?: { complete?: boolean } } }[] = patch!.insert![0]!.config.plugins
+  const config = plugins.find(plugin => plugin.name === PLUGIN_SOURCE_KIND)?.config
+  assert.equal(config?.prompt?.complete, true)
+  const adapter = new ScriptedLlmAdapter()
+  const { ctx, agent } = await startAgent(t, adapter, config)
+  ctx.systemPrompt.section({ name: 'host', order: 1, text: 'Host guidance' })
+  ctx.systemPrompt.context({ name: 'optional', order: 1, text: 'Optional context' })
+  ctx.systemPrompt.context({ name: 'required', order: 2, text: 'Required context', required: true })
+  ctx.tools.register(echoTool())
+  agent.followup(user('Run echo'))
+  await agent.whenIdle()
+
+  assert.equal(adapter.requests.length, 2)
+  for (const request of adapter.requests) {
+    const system = request.messages.filter(message => message.role === 'system')
+    assert.equal(system.length, 1)
+    assert.equal(system[0]!.content.length, 1)
+    assert.match(systemText(request), /^You decide how to accomplish the task\.\nA trailing \[meter\]/)
+    assert.doesNotMatch(systemText(request), /Host guidance|DeepSeek Harness/)
+    const context = request.messages.filter(message => message.role === 'user')
+      .flatMap(message => message.content)
+      .filter(block => block.type === 'text')
+      .map(block => block.text).join('\n')
+    assert.match(context, /Required context/)
+    assert.doesNotMatch(context, /Optional context/)
+  }
+  assert.equal(adapter.requests[1]!.messages.at(-1)?.source?.kind, PLUGIN_SOURCE_KIND)
 })
 
 test('plugin suppresses prompt section and meter notices when disabled', async t => {
@@ -299,7 +333,7 @@ test('plugin suppresses prompt section and meter notices when disabled', async t
   await agent.whenIdle()
   assert.equal(adapter.requests.length, 2)
   for (const request of adapter.requests) {
-    assert.doesNotMatch(systemText(request), /Choose how to inspect|\[meter\]/)
+    assert.doesNotMatch(systemText(request), /You decide how to accomplish|\[meter\]/)
     assert.deepEqual(meterLines(request), [])
   }
 })
@@ -331,9 +365,9 @@ test('guidance follows step-admitted shell tools and preserves literal extra ins
   assert.deepEqual(second.messages.slice(0, first.messages.length), first.messages)
   const bash = systemText(first)
   const pwsh = systemText({ ...second, messages: second.messages.slice(first.messages.length) })
-  assert.match(bash, /Work primarily through `bash`/)
+  assert.match(bash, /Shell: `bash`/)
   assert.doesNotMatch(bash, /pwsh/)
-  assert.match(pwsh, /Work primarily through `pwsh`/)
+  assert.match(pwsh, /Shell: `pwsh`/)
   assert.doesNotMatch(pwsh, /bash/)
   for (const text of [bash, pwsh]) {
     assert.match(text, /timeoutMs/)
@@ -356,7 +390,7 @@ test('guidance omits timeoutMs when the shell only accepts a command', async t =
   agent.followup(user('hi'))
   await agent.whenIdle()
   const text = systemText(adapter.requests[0]!)
-  assert.match(text, /Work primarily through `bash`/)
+  assert.match(text, /Shell: `bash`/)
   assert.doesNotMatch(text, /timeoutMs/)
 })
 
@@ -376,9 +410,9 @@ test('meter guidance follows service availability independently of execution gui
   await agent.whenIdle()
   assert.equal(adapter.requests.length, 3)
   const [before, during, after] = adapter.requests.map(systemText)
-  assert.match(before!, /Choose how to inspect/)
+  assert.match(before!, /You decide how to accomplish/)
   assert.doesNotMatch(before!, /\[meter\]/)
-  assert.match(after!, /Choose how to inspect/)
+  assert.match(after!, /You decide how to accomplish/)
   assert.match(after!, /The earlier instructions from @megapandas\/dsh-freehand:meter no longer apply\./)
   assert.match(during!, /\[meter\]/)
   assert.doesNotMatch(during!, /context occupancy/)
@@ -395,7 +429,7 @@ test('meter still supplies usage with prompt disabled', async t => {
     await agent.whenIdle()
   }
   assert.equal(adapter.requests.length, 2)
-  assert.doesNotMatch(systemText(adapter.requests[1]!), /Choose how to inspect|\[meter\]/)
+  assert.doesNotMatch(systemText(adapter.requests[1]!), /You decide how to accomplish|\[meter\]/)
   assert.equal(meterLines(adapter.requests[1]!).length, 1)
 })
 

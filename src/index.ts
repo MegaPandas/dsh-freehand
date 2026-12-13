@@ -27,7 +27,10 @@ export function apply(ctx: Context, config: FreehandConfig = {}): void {
   const resolved = resolveConfig(config)
 
   if (resolved.prompt.enabled) {
-    ctx.inject(['systemPrompt'], scope => registerPrompt(scope, resolved.prompt))
+    ctx.inject(['systemPrompt'], scope => {
+      if (resolved.prompt.complete) scope.systemPrompt.suppressRuntimeContext()
+      registerPrompt(scope, resolved.prompt)
+    })
   }
 
   if (resolved.meter.enabled) {
@@ -37,7 +40,7 @@ export function apply(ctx: Context, config: FreehandConfig = {}): void {
       scope.inject(['tokenMeter'], meterScope => registerMeter(meterScope, resolved.meter, meter))
       if (resolved.prompt.enabled) {
         scope.inject(['systemPrompt', 'tokenMeter'], promptScope => {
-          registerMeterGuidance(promptScope, resolved.meter.showContextRatio)
+          registerMeterGuidance(promptScope, resolved.prompt, resolved.meter.showContextRatio)
         })
       }
     })

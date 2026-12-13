@@ -4,6 +4,8 @@ import z from '@deepseek-ai/schemastery'
 export interface PromptConfig {
   /** Whether to contribute the FreeHand guidance section to `ctx.systemPrompt` (default `true`). */
   enabled?: boolean
+  /** Use FreeHand as the entire system prompt in the dedicated preset. */
+  complete?: boolean
   /** Optional extra environment instructions appended to the FreeHand guidance section. */
   extra?: string
 }
@@ -26,6 +28,7 @@ export interface FreehandConfig {
 export interface ResolvedFreehandConfig {
   readonly prompt: {
     readonly enabled: boolean
+    readonly complete: boolean
     readonly extra?: string
   }
   readonly meter: {
@@ -40,11 +43,15 @@ export const Config: z<FreehandConfig> = z.object({
       en: 'Include guidance based on the shell tools available at each step.',
       zh: '根据每步可用的 Shell 工具提供执行引导。',
     }),
+    complete: z.boolean().default(false).i18n({
+      en: 'Use FreeHand as the entire system prompt and omit optional runtime context.',
+      zh: '仅使用 FreeHand 系统提示词，省略可选运行环境上下文。',
+    }),
     extra: z.string().i18n({
       en: 'Append these instructions to the guidance sent to the model. Omit secrets.',
       zh: '将附加说明随执行引导发送给模型。请勿填写密钥等敏感信息。',
     }),
-  }).default({ enabled: true }),
+  }).default({ enabled: true, complete: false }),
   meter: z.object({
     enabled: z.boolean().default(true).i18n({
       en: 'Include the previous step’s token usage and timing in the next model request.',
@@ -63,6 +70,7 @@ export function resolveConfig(config: FreehandConfig = {}): ResolvedFreehandConf
   return {
     prompt: {
       enabled: config.prompt?.enabled ?? true,
+      complete: config.prompt?.complete ?? false,
       ...(rawExtra !== undefined && rawExtra.length > 0 ? { extra: rawExtra } : {}),
     },
     meter: {

@@ -12,11 +12,6 @@
         description: Minimalist shell-first execution mode with per-step resource meter.
         order: 5
         plugins:
-          - id: persona
-            name: '@deepseek-ai/dsh-persona'
-            config:
-              prefix: You are a helpful software engineer assistant.
-              includeRuntimeContext: false
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -36,6 +31,9 @@
               edit: false
           - id: megapandas-dsh-freehand
             name: '@megapandas/dsh-freehand'
+            config:
+              prompt:
+                complete: true
           - id: compaction
             name: cordis:group
             group: true
