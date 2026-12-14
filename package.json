@@ -1,7 +1,7 @@
 {
   "name": "@megapandas/dsh-freehand",
   "version": "0.1.0",
-  "description": "FreeHand-style minimalist execution prompt and per-step resource meter for DeepSeek Harness",
+  "description": "A minimalist agent preset for DeepSeek Harness that lets the model choose its own steps, work primarily in a shell, and track resource usage after each step.",
   "author": "MegaPandas",
   "icon": "icon.svg",
   "license": "MIT",
