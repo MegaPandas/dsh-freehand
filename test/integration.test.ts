@@ -267,6 +267,7 @@ test('bundle manifest and cordis.patch.yml pass DSH compatibility and patch load
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.ok(pkg.engines?.dsh)
   assert.equal(evaluatePluginCompatibility(pkg, {}, '0.3.0-rc.1'), undefined)
+  assert.equal(evaluatePluginCompatibility(pkg, {}, '0.3.0-rc.4'), undefined)
 
   const patches = loadOverlayPatches('dsh', resolve('cordis.patch.yml'))
   assert.ok(patches.length > 0)

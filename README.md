@@ -4,7 +4,7 @@
 
 ## 安装
 
-支持 DSH `>=0.3.0-rc.1 <0.4.0`。已验证的 `0.3.0-rc.1` 要求 Node.js `^24.22.3 || >=26.13.1`。
+支持 DSH `>=0.3.0-rc.1 <0.4.0`。已验证 `0.3.0-rc.1` 和 `0.3.0-rc.4`，两者均要求 Node.js `^24.22.3 || >=26.13.1`。
 
 ```bash
 dsh plugin --profile web add @megapandas/dsh-freehand
