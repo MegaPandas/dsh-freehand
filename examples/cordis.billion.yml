@@ -1,5 +1,5 @@
-# Optional example combining @megapandas/dsh-freehand with billion-context.
-# Note: billion-context manages disabling DSH's native compaction-basic.
+# Mount FreeHand and billion-context at the profile root. Both packages must be available.
+# The tool overrides below do not affect tools nested inside presets.
 
 - id: tool-fs
   disabled: true

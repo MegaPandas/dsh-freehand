@@ -1,6 +1,5 @@
-# Manual cordis.patch.yml example (default DSH compaction preserved)
-# Useful when mounting @megapandas/dsh-freehand directly in a profile's
-# cordis.patch.yml instead of using `dsh plugin --profile <name> add`.
+# Mount FreeHand at the profile root and keep the existing compaction settings.
+# The tool overrides below do not affect tools nested inside presets.
 
 - id: tool-fs
   disabled: true

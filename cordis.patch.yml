@@ -1,7 +1,4 @@
-# @megapandas/dsh-freehand bundle patch
-# Registers a standalone FreeHand agent preset (minimalist shell-first execution
-# + per-step resource meter + isolated built-in compaction fallback) without
-# altering other presets such as standard, ptc, minimal, or cordis.
+# Register FreeHand as a separate preset with its own tools and compaction service.
 
 - insert:
     - id: preset-freehand
