@@ -32,6 +32,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "docs/README.zh-CN.md",
     "cordis.patch.yml",
     "icon.svg",
     "examples",

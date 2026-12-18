@@ -1,6 +1,6 @@
 # DSH FreeHand
 
-[English](README.md) | **简体中文**
+[English](../README.md) | **简体中文**
 
 [FreeHand](https://www.npmjs.com/package/@megapandas/dsh-freehand) 是 DeepSeek Harness（DSH）的极简智能体预设，灵感来自 [Microsoft FreeHand](https://github.com/microsoft/FreeHand)。模型自行规划步骤，主要通过 Shell 执行任务。FreeHand 提供简短的操作说明，并把上一步的 Token 用量和耗时反馈给模型。
 
@@ -26,7 +26,7 @@ dsh plugin --profile web remove @megapandas/dsh-freehand
 
 ## 预设行为
 
-[预设定义](cordis.patch.yml) 注册独立的 FreeHand 选项，保留其他预设。
+[预设定义](../cordis.patch.yml) 注册独立的 FreeHand 选项，保留其他预设。
 
 - FreeHand 使用单段系统提示词，根据当前可用的 Shell 工具说明输出截断和超时参数。预设保留 `AGENTS.md`、必需的工作目录信息和 DSH 权限检查。
 - Windows 使用 `pwsh`，其他平台使用 `bash`。`tool-fs` 仅启用图片读取，普通文件的读写和搜索通过 Shell 完成。
@@ -67,8 +67,8 @@ dsh plugin --profile web remove @megapandas/dsh-freehand
 
 使用独立预设时无需手动挂载。要在现有配置中加入 FreeHand，请先确保目标 profile 能加载所需插件包，再将以下任一示例合并到 `$DSH_HOME/profiles/<profile>/cordis.patch.yml` 的顶层列表中。`DSH_HOME` 默认为 `~/.dsh`。
 
-- [保留现有压缩配置](examples/cordis.patch.yml)
-- [同时挂载 billion-context](examples/cordis.billion.yml)，需另行安装 `billion-context`。
+- [保留现有压缩配置](../examples/cordis.patch.yml)
+- [同时挂载 billion-context](../examples/cordis.billion.yml)，需另行安装 `billion-context`。
 
 两个示例都保留宿主系统提示词，禁用顶层的 `tool-fs` 和 `tool-fs-search`，不会修改各预设内部的同名工具。
 
@@ -84,4 +84,4 @@ npm pack
 
 本地试用时，将安装命令中的 `@megapandas/dsh-freehand@latest` 替换为生成的 `.tgz` 文件的绝对路径。
 
-[MIT 许可证](LICENSE)
+[MIT 许可证](../LICENSE)

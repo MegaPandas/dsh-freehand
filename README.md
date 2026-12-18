@@ -1,6 +1,6 @@
 # DSH FreeHand
 
-**English** | [简体中文](README.zh-CN.md)
+**English** | [简体中文](https://github.com/MegaPandas/dsh-freehand/blob/main/docs/README.zh-CN.md)
 
 [FreeHand](https://www.npmjs.com/package/@megapandas/dsh-freehand) is a minimal agent preset for DeepSeek Harness (DSH), inspired by [Microsoft FreeHand](https://github.com/microsoft/FreeHand). The model plans its own steps and works primarily in a shell. FreeHand gives it brief instructions and reports token usage and elapsed time for the previous step.
 
