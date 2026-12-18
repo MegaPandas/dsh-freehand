@@ -12,7 +12,15 @@
 
 FreeHand supports DSH `>=0.3.0-rc.1 <0.4.0`. Use a Node.js version supported by your DSH release. DSH `0.3.0-rc.4` requires `^24.22.3 || >=26.13.1`.
 
-Install or update FreeHand in the Web profile.
+Starting with FreeHand `0.3.0`, **match the first two version numbers to your DSH version**. FreeHand increments its patch number independently and uses plain three-part versions even for DSH release candidates. For example, DSH `0.3.0-rc.4` uses FreeHand `0.3.x`.
+
+For DSH `0.3.x`, install or update to the latest FreeHand release in the `0.3` series in your Web profile.
+
+```bash
+dsh plugin --profile web add @megapandas/dsh-freehand@0.3
+```
+
+FreeHand uses a single npm tag, `latest`. Use it only when the newest FreeHand release matches your DSH series.
 
 ```bash
 dsh plugin --profile web add @megapandas/dsh-freehand@latest

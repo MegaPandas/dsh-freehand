@@ -12,7 +12,15 @@
 
 支持 DSH `>=0.3.0-rc.1 <0.4.0`。Node.js 版本需满足所用 DSH 的要求，DSH `0.3.0-rc.4` 要求 `^24.22.3 || >=26.13.1`。
 
-在 Web 配置中安装或更新到最新版：
+从 FreeHand `0.3.0` 起，**选择版本号前两位与 DSH 相同的 FreeHand**。第三位修订号由 FreeHand 独立递增。即使 DSH 处于 RC 阶段，FreeHand 也使用三段式数字版本号。例如，DSH `0.3.0-rc.4` 对应 FreeHand `0.3.x`。
+
+使用 DSH `0.3.x` 时，运行以下命令，在 Web 配置中安装或更新到 FreeHand `0.3` 系列的最新版本。
+
+```bash
+dsh plugin --profile web add @megapandas/dsh-freehand@0.3
+```
+
+FreeHand 在 npm 上只维护 `latest` 标签。仅当最新版 FreeHand 与当前 DSH 的版本号前两位一致时，才使用以下命令。
 
 ```bash
 dsh plugin --profile web add @megapandas/dsh-freehand@latest
