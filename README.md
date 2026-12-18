@@ -1,5 +1,7 @@
 # DSH FreeHand
 
+[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![downloads](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![MIT](https://img.shields.io/badge/license-MIT-546a80)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
+
 **English** | [简体中文](https://github.com/MegaPandas/dsh-freehand/blob/main/docs/README.zh-CN.md)
 
 [FreeHand](https://www.npmjs.com/package/@megapandas/dsh-freehand) is a minimal agent preset for DeepSeek Harness (DSH), inspired by [Microsoft FreeHand](https://github.com/microsoft/FreeHand). The model plans its own steps and works primarily in a shell. FreeHand gives it brief instructions and reports token usage and elapsed time for the previous step.
@@ -34,7 +36,11 @@ The [preset definition](cordis.patch.yml) adds FreeHand as a separate option and
 
 ## Usage meter
 
-When a step reports usage, FreeHand appends a `[meter]` message to the next model request. You can find it in the model request log even if the chat interface hides it.
+FreeHand appends a single line of text to the next model request with the previous step’s token usage and duration. This requires no extra model calls.
+
+![If the last step reported usage, FreeHand adds a notice. Otherwise the request stays unchanged.](https://raw.githubusercontent.com/MegaPandas/dsh-freehand/main/docs/assets/meter-flow.svg)
+
+Look for a message like this in the model request log. It may be hidden in the chat interface.
 
 ```text
 [meter] ctx 42.1k/128k 33% step 2 1.4s in 1.8k cache 91% out 420 total 18.4k turn 8.5s

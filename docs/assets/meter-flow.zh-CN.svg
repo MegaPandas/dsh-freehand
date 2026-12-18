@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="386" viewBox="0 0 720 386">
+  <title>用量反馈流程：上一步有用量时追加 [meter] 消息，否则原样发送请求。</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 10 5 0 10Z" fill="#486079"/>
+    </marker>
+  </defs>
+  <rect width="720" height="386" rx="12" fill="#f7fafc"/>
+  <g fill="none" stroke="#486079" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M360 68v30"/>
+    <path d="M360 152v23H184v49"/>
+    <path d="M360 175h176v49"/>
+    <path d="M184 278v22h176v16"/>
+    <path d="M536 278v22H360" marker-end="none"/>
+  </g>
+  <g stroke-width="1.5">
+    <rect x="143" y="18" width="434" height="50" rx="25" fill="#10263b"/>
+    <rect x="158" y="100" width="404" height="52" rx="8" fill="#e5effa" stroke="#6686a6"/>
+    <rect x="20" y="226" width="328" height="52" rx="8" fill="#d9f7ef" stroke="#23836f"/>
+    <rect x="372" y="226" width="328" height="52" rx="8" fill="#fff" stroke="#93a7ba"/>
+    <rect x="143" y="318" width="434" height="50" rx="25" fill="#10263b"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="23" text-anchor="middle" fill="#10263b">
+    <text x="360" y="50" fill="#fff">DSH 准备下一次模型请求</text>
+    <text x="360" y="133">上一步有用量数据吗？</text>
+    <text x="220" y="208" fill="#126754">有</text>
+    <text x="576" y="208">没有</text>
+    <text x="184" y="259" fill="#075c4b">追加一条 [meter] 消息</text>
+    <text x="536" y="259">保留原请求</text>
+    <text x="360" y="350" fill="#fff">DSH 将请求发送给模型</text>
+  </g>
+</svg>

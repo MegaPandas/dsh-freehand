@@ -1,5 +1,7 @@
 # DSH FreeHand
 
+[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![每月下载量](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![MIT](https://img.shields.io/badge/license-MIT-546a80)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
+
 [English](../README.md) | **简体中文**
 
 [FreeHand](https://www.npmjs.com/package/@megapandas/dsh-freehand) 是 DeepSeek Harness（DSH）的极简智能体预设，灵感来自 [Microsoft FreeHand](https://github.com/microsoft/FreeHand)。模型自行规划步骤，主要通过 Shell 执行任务。FreeHand 提供简短的操作说明，并把上一步的 Token 用量和耗时反馈给模型。
@@ -34,7 +36,11 @@ dsh plugin --profile web remove @megapandas/dsh-freehand
 
 ## 用量反馈
 
-上一步返回用量时，FreeHand 在下一次模型请求末尾追加一条 `[meter]` 消息。可在模型请求记录中查看，聊天界面不一定显示。
+FreeHand 将上一步的 Token 用量和耗时写成一行纯文本，追加到下一次模型请求的末尾，无需额外调用模型。
+
+![上一步有用量数据时追加反馈，否则原样发送请求。](assets/meter-flow.zh-CN.svg)
+
+在模型请求记录中可以看到类似下面的消息。聊天界面不一定显示这条消息。
 
 ```text
 [meter] ctx 42.1k/128k 33% step 2 1.4s in 1.8k cache 91% out 420 total 18.4k turn 8.5s

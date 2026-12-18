@@ -33,6 +33,7 @@
   },
   "files": [
     "docs/README.zh-CN.md",
+    "docs/assets/*.svg",
     "cordis.patch.yml",
     "icon.svg",
     "examples",
