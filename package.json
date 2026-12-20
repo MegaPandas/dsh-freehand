@@ -4,7 +4,7 @@
   "description": "A minimalist agent preset for DeepSeek Harness that lets the model choose its own steps, work primarily in a shell, and track resource usage after each step.",
   "author": "MegaPandas",
   "icon": "icon.svg",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/MegaPandas/dsh-freehand.git"

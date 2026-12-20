@@ -1,6 +1,6 @@
 # DSH FreeHand
 
-[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![每月下载量](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![MIT](https://img.shields.io/badge/license-MIT-546a80)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![每月下载量](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
 
 [English](../README.md) | **简体中文**
 
@@ -98,4 +98,4 @@ npm pack
 
 本地试用时，将安装命令中的 `@megapandas/dsh-freehand@latest` 替换为生成的 `.tgz` 文件的绝对路径。
 
-[MIT 许可证](../LICENSE)
+[MITNC-1.0 许可证](../LICENSE)

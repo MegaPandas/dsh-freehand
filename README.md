@@ -1,6 +1,6 @@
 # DSH FreeHand
 
-[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![downloads](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![MIT](https://img.shields.io/badge/license-MIT-546a80)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/%40megapandas%2Fdsh-freehand?color=18856f)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![downloads](https://img.shields.io/npm/dm/%40megapandas%2Fdsh-freehand?color=2176a6)](https://www.npmjs.com/package/@megapandas/dsh-freehand) [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/MegaPandas/dsh-freehand/blob/main/LICENSE)
 
 **English** | [简体中文](https://github.com/MegaPandas/dsh-freehand/blob/main/docs/README.zh-CN.md)
 
@@ -98,4 +98,4 @@ npm pack
 
 To try the local build, replace `@megapandas/dsh-freehand@latest` in the installation command with the absolute path to the generated `.tgz` file.
 
-[MIT License](LICENSE)
+[MITNC-1.0 License](LICENSE)
